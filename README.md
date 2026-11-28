@@ -5,7 +5,7 @@ in time to reply. This repository finds out why that wasn't happening and replac
 broke: the fetch job, the router, the duplicate records, the silent hand-offs. Everything is
 measured against the data pack.
 
-- **Live app:** https://ccms-bks6.onrender.com (Render free tier: the first request after a quiet spell can take about a minute to wake it). Sign in as **U0002 (Deputy Secretary)** for the dashboard,
+- **Live app:** https://ccms-tpcw.onrender.com/ (Render free tier: the first request after a quiet spell can take about a minute to wake it). Sign in as **U0002 (Deputy Secretary)** for the dashboard,
   **U1133** (Public Dept. nodal officer), **U1134** (ASO) or **U0001** (CCMS cell).
 - All data is the synthetic case-study pack in [`pack/`](pack/). WhatsApp delivery is simulated: messages are stored and logged, never sent.
 
