@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import urgency %}
+{% block title %}CCMS cell{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>CCMS cell</h1>
+    <p class="muted">Routing queue and the health of the High Court fetch.</p>
+  </div>
+  {% if user.role == 'CCMS_CELL' %}
+  <form method="post" action="/cell/fetch" class="form-row" style="margin:0">
+    <div><label for="mode">Run the fetch job now</label>
+      <select id="mode" name="mode"><option value="SCHEDULED">Normal run (6 h look-back)</option><option value="RECONCILE">Reconcile (last 7 days)</option><option value="BACKFILL">Full backfill (since 1 Jan)</option></select></div>
+    <button type="submit" class="primary">Run</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="grid grid-4">
+  <div class="tile"><div class="label">Not decided</div><div class="value">{{ undecided|length }}</div><div class="sub">cases the router could not place</div></div>
+  <div class="tile"><div class="label">Last scheduled run</div><div class="value small" style="font-size:1rem">{{ sched.last_tick|d if sched.last_tick else 'not yet in this process' }}</div><div class="sub">every 2 hours; reconcile daily</div></div>
+  <div class="tile"><div class="label">Cursors</div><div class="value" style="font-size:.95rem">{% for c in cursors %}{{ c.k[7:] }}: {{ c.v[:16] }}<br>{% else %}none{% endfor %}</div><div class="sub">move only after records are committed</div></div>
+  <div class="tile"><div class="label">AI service</div><div class="value" style="font-size:1rem">{% if ai %}<span class="pill good">Up</span>{% else %}<span class="pill critical">Down</span>{% endif %}</div><div class="sub">{% if ai and ai.llm %}LLM: {{ ai.llm_model }}{% elif ai %}no LLM configured: assistant quotes records{% else %}routing falls back to local rules{% endif %}</div></div>
+</div>
+
+<section class="card" aria-labelledby="queue">
+  <h2 id="queue">Not decided: route these</h2>
+  {% if undecided %}
+  <div class="table-wrap"><table>
+    <caption class="sr-only">Cases without a department</caption>
+    <thead><tr><th>Case</th><th>Respondents</th><th>Hearing</th><th>Route to</th></tr></thead>
+    <tbody>
+    {% for c in undecided %}{% set s = suggestions.get(c.id) %}
+    <tr>
+      <td class="nowrap"><a href="/cases/{{ c.id }}">{{ c.case_no }}</a><div>{{ urgency(c) }}</div></td>
+      <td class="small">{{ c.respondents }}<div class="muted">{{ c.routing_reason or '' }}</div></td>
+      <td class="nowrap">{{ c.first_hearing_date|d }}</td>
+      <td>
+        <form method="post" action="/cases/{{ c.id }}/route" class="form-row" style="margin:0">
+          <label class="sr-only" for="r{{ c.id }}">Department for {{ c.case_no }}</label>
+          <select id="r{{ c.id }}" name="department">
+            {% for dname in DEPARTMENTS %}<option {% if s and s.department == dname %}selected{% endif %}>{{ dname }}</option>{% endfor %}
+          </select>
+          <input type="hidden" name="reason" value="{{ 'Suggested by router (%s)'|format(s.service) if s and s.department else '' }}">
+          <button type="submit" class="primary">Route</button>
+        </form>
+        {% if s and s.department %}<div class="small muted">Suggested: {{ s.department }} ({{ (s.confidence*100)|round|int }}%)</div>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="empty">Every case has a department. New cases the router can't place appear here, and you get a WhatsApp for each.</p>{% endif %}
+</section>
+
+<div class="grid grid-2">
+<section class="card" aria-labelledby="runs">
+  <h2 id="runs">Fetch runs</h2>
+  {% if runs %}
+  <div class="table-wrap"><table>
+    <caption>Every run is recorded; failures alert the cell and are re-covered by the next run.</caption>
+    <thead><tr><th>#</th><th>As of</th><th>Mode</th><th>Status</th><th class="num">Recv</th><th class="num">New</th><th class="num">Upd</th><th class="num">Tries</th></tr></thead>
+    <tbody>{% for r in runs %}<tr title="{{ r.error or '' }}"><td>{{ r.id }}</td><td class="nowrap small">{{ r.run_at|d }}</td><td class="small">{{ r.mode }}</td>
+      <td><span class="pill {{ 'good' if r.status == 'OK' else 'critical' }}">{{ r.status }}</span>{% if r.error %}<div class="small muted">{{ r.error }}</div>{% endif %}</td>
+      <td class="num">{{ r.received }}</td><td class="num">{{ r.inserted }}</td><td class="num">{{ r.updated }}</td><td class="num">{{ r.attempts }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No runs yet.</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="out">
+  <h2 id="out">WhatsApp outbox</h2>
+  <p class="muted small">Simulated gateway: stored and logged, never sent to a real number.</p>
+  {% if notes %}
+  <ul style="padding-left:18px">{% for n in notes %}<li class="small"><span class="muted">{{ n.created_at|d }} · {{ n.template }} → {{ n.user_id }}</span><br>{{ n.body }}</li>{% endfor %}</ul>
+  {% else %}<p class="empty">Nothing sent yet.</p>{% endif %}
+  <p class="small muted">{{ merged }} cases carry a "duplicate merged" note from the migration.</p>
+</section>
+</div>
+{% endblock %}

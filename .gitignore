@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+ccms.db*
+logs/
+!pack/logs/
+ai_service/router_model.pkl
+pack/code/ccms.db
+ai_service/router_evaluation.json

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import case_table %}
+{% block title %}My cases{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if me %}{{ me.user_id }} · {{ me.designation }}{% else %}ASO worklist{% endif %}</h1>
+    <p class="muted">Most urgent first. You get a WhatsApp message the moment a case is assigned to you, and again if its hearing is close and you haven't opened it. {{ done }} counters filed.</p>
+  </div>
+</div>
+{% if not me %}
+  <form method="get" class="form-row"><div><label for="uid">ASO user ID</label><input id="uid" name="uid" placeholder="U1152"></div><button type="submit">Show</button></form>
+{% else %}
+<section class="card" aria-labelledby="new">
+  <h2 id="new">New: not opened yet <span class="badge-count {{ 'critical' if unopened }}">{{ unopened|length }}</span></h2>
+  {{ case_table(unopened, "Opening a case marks it as seen", cols=(), empty="Nothing new.") }}
+</section>
+<section class="card" aria-labelledby="draft">
+  <h2 id="draft">Drafting the counter</h2>
+  {{ case_table(drafting, "Send the draft for vetting from the case page", cols=('status',), empty="Nothing in drafting.") }}
+</section>
+<section class="card" aria-labelledby="later">
+  <h2 id="later">After drafting: vetting, approval, filing</h2>
+  {{ case_table(later, "Record each step on the case page", cols=('status',), empty="Nothing here.") }}
+</section>
+{% endif %}
+{% endblock %}

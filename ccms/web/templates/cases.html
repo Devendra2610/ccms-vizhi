@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import case_table %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>{% if q %}Cases matching “{{ q }}”{% elif status %}{{ STATUS_LABEL[status] }}{% else %}Find a case{% endif %}</h1>
+  <p class="muted">Search by case number, SR number, CNR or petitioner name.</p>
+</div></div>
+<section class="card">
+  {{ case_table(rows, (rows|length) ~ " case(s)" ~ (" (first 200, earliest hearing first)" if status else ""), empty="No cases found." if (q or status) else "Type in the search box above.") }}
+</section>
+{% endblock %}

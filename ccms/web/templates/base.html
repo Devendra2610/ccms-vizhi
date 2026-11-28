@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}CCMS{% endblock %} | CCMS, Government of Tamil Nadu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<link rel="stylesheet" href="/static/style.css?v=2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%231d2b45%22/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem("ccms-theme");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="band">
+    <a class="brand" href="/">
+      <span class="seal" aria-hidden="true"><svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="20" r="14.5" fill="none" stroke="currentColor" stroke-width=".8" opacity=".6"/><path d="M20 9.5v20M13 13.5h14M14.5 13.5l-3.5 7.5h7zM25.5 13.5l-3.5 7.5h7zM15 29.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="brand-text"><span class="gov">Government of Tamil Nadu</span><span class="name">Court Case Monitoring System</span></span>
+    </a>
+    {% if user %}
+    <div class="who">
+      <span class="officer"><strong>{{ user.designation }}</strong><span>{{ user.user_id }}</span></span>
+      <form method="post" action="/logout" class="inline"><button type="submit" class="on-band">Sign out</button></form>
+      <button type="button" id="theme" class="on-band icon" aria-label="Switch light or dark theme"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg></button>
+    </div>
+    {% endif %}
+  </div>
+  {% if user %}
+  <div class="bar">
+    <nav class="main" aria-label="Main">
+      {% set p = request.url.path %}
+      <a href="/dashboard" {% if p == '/dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+      {% if user.role in ('CCMS_CELL', 'DEPUTY_SECRETARY') %}<a href="/cell" {% if p == '/cell' %}aria-current="page"{% endif %}>CCMS cell</a>{% endif %}
+      {% if user.role in ('DEPT_ADMIN', 'CCMS_CELL', 'DEPUTY_SECRETARY') %}<a href="/nodal" {% if p == '/nodal' %}aria-current="page"{% endif %}>{% if user.role == 'DEPT_ADMIN' %}My department{% else %}Departments{% endif %}</a>{% endif %}
+      {% if user.role == 'SECTION_ASO' %}<a href="/aso" {% if p == '/aso' %}aria-current="page"{% endif %}>My cases</a>{% endif %}
+      <a href="/efilings" {% if p == '/efilings' %}aria-current="page"{% endif %}>E-filings</a>
+    </nav>
+    <form class="search" action="/cases" method="get" role="search">
+      <label class="sr-only" for="q">Find a case</label>
+      <input id="q" name="q" type="search" placeholder="Case number or petitioner" value="{{ q or '' }}">
+      <button type="submit">Find</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+<main id="main" tabindex="-1">
+  {% if demo_clock %}<p class="clock"><span class="clock-dot" aria-hidden="true"></span>Demo clock <strong>{{ now|d }}</strong> IST, running on from the data snapshot of {{ demo_start }}.</p>{% endif %}
+  {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer>All names, cases and people are fictional (case-study data). WhatsApp messages are simulated and logged; no real number is contacted.</footer>
+<div class="tip" id="tip" role="tooltip"></div>
+<script>
+(function(){
+  var b=document.getElementById("theme");
+  if(b)b.addEventListener("click",function(){
+    var cur=document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+    var next=cur==="dark"?"light":"dark";document.documentElement.dataset.theme=next;
+    try{localStorage.setItem("ccms-theme",next);}catch(e){}
+  });
+  // Tooltips for chart rows/segments: hover or keyboard focus shows data-tip.
+  var tip=document.getElementById("tip");
+  function show(el,x,y){tip.textContent=el.getAttribute("data-tip");tip.style.display="block";
+    var r=tip.getBoundingClientRect();tip.style.left=Math.min(x+12,innerWidth-r.width-8)+"px";tip.style.top=Math.max(8,y-r.height-10)+"px";}
+  function hide(){tip.style.display="none";}
+  document.querySelectorAll("[data-tip]").forEach(function(el){
+    el.addEventListener("mousemove",function(e){show(el,e.clientX,e.clientY);});
+    el.addEventListener("mouseleave",hide);
+    el.addEventListener("focus",function(){var r=el.getBoundingClientRect();show(el,r.left+20,r.top);});
+    el.addEventListener("blur",hide);
+  });
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")hide();});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import case_table, urgency %}
+{% block title %}{{ department }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ department }} Department</h1>
+    <p class="muted">Nodal officer's worklist · most urgent first · {{ filed }} counters filed so far</p>
+  </div>
+  {% if user.role != 'DEPT_ADMIN' %}
+  <form method="get" class="form-row">
+    <div><label for="dept">Department</label>
+      <select id="dept" name="dept">{% for dname in DEPARTMENTS %}<option {% if dname == department %}selected{% endif %}>{{ dname }}</option>{% endfor %}</select></div>
+    <button type="submit">Show</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="grid grid-4">
+  <div class="tile"><div class="label">Returned by section</div><div class="value">{{ returned|length }}</div><div class="sub">reassign today</div></div>
+  <div class="tile"><div class="label">New, assign an ASO</div><div class="value">{{ new|length }}</div><div class="sub">you get a WhatsApp for each</div></div>
+  <div class="tile"><div class="label">With your ASOs</div><div class="value">{{ with_aso|length }}</div><div class="sub">{{ with_aso|selectattr('status','equalto','WITH_ASO')|rejectattr('aso_first_viewed_at')|list|length }} not opened yet</div></div>
+  <div class="tile"><div class="label">Likely yours, not yet marked</div><div class="value"><a href="/efilings?dept={{ department|urlencode }}">E-filings</a></div><div class="sub">raw filings naming your department, before Registry marks them</div></div>
+</div>
+
+{% macro assign_rows(rows, title, intro) %}
+<section class="card" aria-label="{{ title }}">
+  <h2>{{ title }} <span class="badge-count {{ 'critical' if rows and title.startswith('Returned') }}">{{ rows|length }}</span></h2>
+  {% if intro %}<p class="muted">{{ intro }}</p>{% endif %}
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <caption class="sr-only">{{ title }}</caption>
+    <thead><tr><th scope="col">Case</th><th scope="col">Petitioner</th><th scope="col">First hearing</th><th scope="col"><span class="sr-only">Urgency</span></th><th scope="col">Assign to ASO</th></tr></thead>
+    <tbody>
+    {% for c in rows %}
+    <tr>
+      <td class="nowrap"><a href="/cases/{{ c.id }}">{{ c.case_no }}</a>{% if c.rejected_reason %}<div class="small muted">Returned by {{ c.aso_user_id }}: “{{ c.rejected_reason }}”</div>{% endif %}</td>
+      <td>{{ c.petitioner_name }}<div class="small muted">{{ c.routing_reason or '' }}</div></td>
+      <td class="nowrap">{{ c.first_hearing_date|d }}</td>
+      <td>{{ urgency(c) }}</td>
+      <td>
+        {% if user.role == 'DEPT_ADMIN' %}
+        <form method="post" action="/cases/{{ c.id }}/assign" class="form-row" style="margin:0">
+          <label class="sr-only" for="a{{ c.id }}">ASO for {{ c.case_no }}</label>
+          <select id="a{{ c.id }}" name="aso_user_id">
+            {% for a in asos %}{% if a.user_id != c.aso_user_id or c.status != 'RETURNED_BY_SECTION' %}<option value="{{ a.user_id }}">{{ a.user_id }} ({{ load.get(a.user_id, 0) }} open)</option>{% endif %}{% endfor %}
+          </select>
+          <button type="submit" class="primary">Assign</button>
+        </form>
+        {% else %}<span class="muted small">nodal officer assigns</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="empty">Nothing waiting.</p>{% endif %}
+</section>
+{% endmacro %}
+
+{{ assign_rows(returned, "Returned by section", "An ASO said these are not their subject. They used to sit in a separate menu; now they are first on your list and you get a WhatsApp for each.") if returned else '' }}
+{{ assign_rows(new, "New cases: assign an ASO", "") }}
+
+<section class="card" aria-labelledby="withaso">
+  <h2 id="withaso">With your ASOs</h2>
+  {{ case_table(with_aso, "Open cases being worked on", cols=('aso','status'), empty="None.") }}
+</section>
+
+<section class="card" aria-labelledby="team">
+  <h2 id="team">ASOs in this department</h2>
+  <div class="table-wrap"><table><caption class="sr-only">ASOs and their open cases</caption>
+    <thead><tr><th>ASO</th><th class="num">Open cases</th><th>Worklist</th></tr></thead>
+    <tbody>{% for a in asos %}<tr><td>{{ a.user_id }}</td><td class="num">{{ load.get(a.user_id, 0) }}</td><td><a href="/aso?uid={{ a.user_id }}">View</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

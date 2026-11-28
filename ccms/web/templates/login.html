@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Sign in</h1>
+  <p class="muted">Demo sign-in: pick any officer. The live CCMS signs in with a WhatsApp OTP; that flow is unchanged and not rebuilt here.</p>
+</div></div>
+
+<section class="card" aria-labelledby="start">
+  <h2 id="start">Start here</h2>
+  <div class="login-grid">
+    {% for u in special %}
+    <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="pick"><span><strong>{{ u.designation }}</strong><span class="small">{{ u.user_id }} · {% if u.role == 'DEPUTY_SECRETARY' %}dashboard{% else %}routing, fetch health{% endif %}</span></span></button>
+    </form>
+    {% endfor %}
+    {% for u in by_dept.get('Public', []) %}{% if loop.index <= 2 %}
+    <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="pick"><span><strong>{{ u.designation }}</strong><span class="small">{{ u.user_id }} · Mr. Senthil's department</span></span></button>
+    </form>
+    {% endif %}{% endfor %}
+  </div>
+</section>
+
+<section class="card" aria-labelledby="all">
+  <h2 id="all">All officers by department</h2>
+  <form method="post" action="/login" class="form-row">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div><label for="uid">User ID</label><input id="uid" name="user_id" placeholder="e.g. U1152" required></div>
+    <button type="submit">Sign in</button>
+  </form>
+  {% for dept, users in by_dept.items() %}
+  <details>
+    <summary>{{ dept }} <span class="muted small">({{ users|length }})</span></summary>
+    <div class="login-grid" style="margin:8px 0 14px">
+    {% for u in users %}
+      <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="pick"><strong>{{ u.user_id }}</strong>{{ 'Nodal officer' if u.role == 'DEPT_ADMIN' else 'ASO' }}</button></form>
+    {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endblock %}

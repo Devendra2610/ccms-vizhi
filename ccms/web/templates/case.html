@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "_macros.html" import urgency, status %}
+{% block title %}{{ case.case_no }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ case.case_no }}</h1>
+    <p class="muted" style="margin:0">{{ case.case_type }} · {{ case.court }} · SR {{ case.sr_no }} · CNR {{ case.cnr }}</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">{{ status(case) }} {{ urgency(case) }}</div>
+</div>
+
+<div class="grid grid-3">
+  <section class="card span-2" aria-labelledby="facts">
+    <h2 id="facts">Case</h2>
+    <dl class="facts">
+      <dt>Petitioner</dt><dd>{{ case.petitioner_name }}</dd>
+      <dt>Respondents</dt><dd>{% for r in case.respondents.split(';') %}{{ r.strip() }}<br>{% endfor %}</dd>
+      <dt>Department</dt><dd>{{ case.department or 'Not decided' }}{% if nodal %} · nodal officer {{ nodal.user_id }}{% endif %}
+        {% if case.routing_reason %}<div class="small muted">{{ case.routing_reason }}{% if case.routing_confidence %} · confidence {{ (case.routing_confidence*100)|round|int }}%{% endif %}</div>{% endif %}</dd>
+      <dt>ASO</dt><dd>{% if aso %}{{ aso.user_id }} · {% if case.aso_first_viewed_at %}opened {{ case.aso_first_viewed_at|d }}{% else %}<strong>not opened yet</strong>{% endif %}{% else %}None{% endif %}</dd>
+      <dt>First hearing</dt><dd>{{ case.first_hearing_date|d }} <span class="muted">({{ case.first_hearing_date|when }})</span></dd>
+      <dt>Counter due</dt><dd>{{ case.ca_due_date|d }}{% if case.ca_due_date %} <span class="muted">({{ case.ca_due_date|when }})</span>{% endif %}</dd>
+      <dt>Entered CCMS</dt><dd>{{ case.received_at|d }} via {{ case.received_via }}</dd>
+      {% if same_cnr %}<dt>Same CNR</dt><dd>{% for s in same_cnr %}<a href="/cases/{{ s.id }}">{{ s.case_no }}</a> <span class="muted small">({{ STATUS_LABEL[s.status] }})</span>{% if not loop.last %}, {% endif %}{% endfor %}
+        <div class="small muted">Separate proceedings in the same case (a WP and the petitions filed inside it), each tracked on its own.</div></dd>{% endif %}
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="act">
+    <h2 id="act">What happens next</h2>
+    {% if can.route %}
+      <form method="post" action="/cases/{{ case.id }}/route">
+        <label for="dep">Route to department</label>
+        <select id="dep" name="department" style="width:100%;margin-bottom:8px">{% for dname in DEPARTMENTS %}<option {% if suggestion and suggestion.department == dname %}selected{% endif %}>{{ dname }}</option>{% endfor %}</select>
+        {% if suggestion and suggestion.department %}<p class="small muted">Router suggests {{ suggestion.department }} ({{ (suggestion.confidence*100)|round|int }}%): {{ suggestion.reasons|join('; ') }}</p>{% endif %}
+        <input type="hidden" name="reason" value="">
+        <button type="submit" class="primary">Route and notify the nodal officer</button>
+      </form>
+    {% endif %}
+    {% if can.assign %}
+      <form method="post" action="/cases/{{ case.id }}/assign">
+        <label for="aso">{{ 'Reassign to' if case.aso_user_id else 'Assign to' }} ASO</label>
+        <div class="form-row"><select id="aso" name="aso_user_id">{% for a in asos %}<option value="{{ a.user_id }}" {% if a.user_id == case.aso_user_id %}selected{% endif %}>{{ a.user_id }}</option>{% endfor %}</select>
+        <button type="submit" class="primary">{{ 'Reassign' if case.aso_user_id else 'Assign' }}</button></div>
+      </form>
+    {% endif %}
+    {% if can.not_ours %}
+      <details><summary>Not our department</summary>
+        <form method="post" action="/cases/{{ case.id }}/not-ours" style="margin-top:8px">
+          <label for="no">Why? (goes to the CCMS cell)</label><textarea id="no" name="reason" required></textarea>
+          <button type="submit" class="danger">Return to CCMS cell</button>
+        </form></details>
+    {% endif %}
+    {% if can.aso %}
+      {% for s in steps %}
+        <form method="post" action="/cases/{{ case.id }}/step" style="margin-bottom:8px">
+          <input type="hidden" name="action" value="{{ s }}">
+          <button type="submit" class="{{ 'primary' if loop.first }}">{{ step_labels[s] }}</button>
+        </form>
+      {% endfor %}
+      {% if case.status == 'WITH_ASO' %}
+      <details><summary>Not our subject</summary>
+        <form method="post" action="/cases/{{ case.id }}/reject" style="margin-top:8px">
+          <label for="rj">Which section or department should have it?</label><textarea id="rj" name="reason" required></textarea>
+          <button type="submit" class="danger">Return to nodal officer</button>
+        </form></details>
+      {% endif %}
+      <p class="small muted">The ASO records the paper steps (law officer, Secretary, filing) as the file moves.</p>
+    {% endif %}
+    {% if can.due %}
+      <form method="post" action="/cases/{{ case.id }}/due-date" style="margin-top:12px">
+        <label for="due">Counter due date set by the court</label>
+        <div class="form-row"><input id="due" name="due" type="date" value="{{ case.ca_due_date.isoformat() if case.ca_due_date else '' }}" required><button type="submit">Save</button></div>
+      </form>
+    {% endif %}
+    {% if not (can.route or can.assign or can.aso or can.due) %}
+      <p class="muted">{% if case.status == 'NOT_DECIDED' %}Waiting for the CCMS cell to route it.{% elif case.status in ('WITH_DEPARTMENT','RETURNED_BY_SECTION') %}Waiting for the {{ case.department }} nodal officer to assign an ASO.{% elif case.status == 'CA_FILED' %}Counter affidavit filed.{% else %}With {{ case.aso_user_id }}.{% endif %}</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card" aria-labelledby="ask">
+  <h2 id="ask">Ask about this case</h2>
+  <p class="muted small">Answers come only from this case's history below: tickets, WhatsApp messages, notes and every recorded step. Each answer cites its records.</p>
+  <form method="post" action="/cases/{{ case.id }}/ask#ask" class="form-row">
+    <div style="flex:1;min-width:220px"><label for="qq">Question</label>
+      <input id="qq" name="question" style="width:100%" maxlength="500" value="{{ question }}" placeholder="Why did this case reach us late? Who has it now? When is the hearing?"></div>
+    <button type="submit" class="primary">Ask</button>
+  </form>
+  {% if answer %}
+    <div class="note" role="status">
+      <div class="answer">{{ answer.answer }}</div>
+      <p class="small muted" style="margin:6px 0 0">{% if answer.mode == 'llm' %}Answered by {{ answer.model }} from the records below.{% else %}{{ answer.note or '' }}{% endif %}</p>
+    </div>
+    {% if answer.sources %}
+    <details><summary>Records used ({{ answer.sources|length }})</summary>
+      <ol class="sources">{% for s in answer.sources %}<li>{% if s.at %}{{ s.at }} · {% endif %}{{ s.source }}: {{ s.text }}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+  {% endif %}
+</section>
+
+<div class="grid grid-3">
+<section class="card span-2" aria-labelledby="hist">
+  <h2 id="hist">History</h2>
+  <ol class="timeline">
+  {% for it in items %}
+    <li class="{{ 'future' if it.at > now }}">
+      <div class="when">{{ it.at|d }}<span class="tag">{{ it.where }}</span></div>
+      <div class="what">{{ it.text }}{% if it.actor and it.actor not in ('fetch','router','migration','CCMS') %} <span class="muted small">· {{ it.actor }}</span>{% endif %}</div>
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+<section class="card" aria-labelledby="addnote">
+  <h2 id="addnote">Add a note</h2>
+  <p class="muted small">Calls from the GP's office, instructions, anything the next officer should know. Notes become part of the history the assistant reads.</p>
+  <form method="post" action="/cases/{{ case.id }}/note">
+    <label for="nb">Note</label><textarea id="nb" name="body" maxlength="2000" required></textarea>
+    <button type="submit" style="margin-top:8px">Add note</button>
+  </form>
+</section>
+</div>
+{% endblock %}

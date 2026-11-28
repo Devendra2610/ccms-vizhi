@@ -1,0 +1,6 @@
+.git
+**/__pycache__
+.pytest_cache
+ccms.db*
+logs
+ai_service/router_model.pkl

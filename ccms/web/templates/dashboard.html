@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% from "_macros.html" import urgency, status, case_table %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% set st = d.status %}
+{% set tl = d.timeliness %}
+{% set lf = d.legacy_fetch %}
+<div class="page-head">
+  <div>
+    <h1>Where court cases are, and where days are lost</h1>
+    <p class="muted">{{ '{:,}'.format(st.total) }} High Court proceedings against the State in CCMS · computed live from the case records, the High Court feed and the old system's logs.</p>
+  </div>
+  <a class="btn" href="#days">Jump to days lost</a>
+</div>
+
+{% if d.senthil %}
+{% set s = d.senthil %}{% set c = s.case %}
+<section class="card" aria-labelledby="senthil" id="senthil-case">
+  <div class="page-head" style="margin-bottom:10px">
+    <div>
+      <h2 id="senthil" style="margin-bottom:2px">Mr. Senthil's case: <a href="/cases/{{ c.id }}">{{ c.case_no }}</a></h2>
+      <p class="muted" style="margin:0">{{ c.petitioner_name }} v. Secretary to Government, Public Department · e-filed {{ c.efiled_at|d }}</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">{{ status(c) }} {{ urgency(c) }}</div>
+  </div>
+  <div class="grid grid-2">
+    <div>
+      <dl class="facts">
+        <dt>Department</dt><dd>{{ c.department or 'Not decided' }}{% if c.routed_by == 'MIGRATION' %} <span class="muted small">(routed by the new router on migration; the old one left it "Not Decided")</span>{% endif %}</dd>
+        <dt>ASO</dt><dd>{{ c.aso_user_id or 'None assigned yet' }}</dd>
+        <dt>First hearing</dt><dd>{{ c.first_hearing_date|d }} ({{ c.first_hearing_date|when }})</dd>
+        <dt>Counter due</dt><dd>{{ c.ca_due_date|d }}</dd>
+        <dt>Marked by Registry</dt><dd>{{ c.marked_govt_at|d }}</dd>
+        <dt>Reached CCMS</dt><dd>{{ c.received_at|d }} via {{ c.received_via }}</dd>
+      </dl>
+    </div>
+    <div>
+      <h3>It took {{ s.total }} wrong turns. This system catches {{ s.caught }} of them.</h3>
+      <ol class="turns">
+        {% for t in s.turns %}
+        <li><div><span class="pill {{ 'good' if t.caught else 'warning' }}">{{ 'Caught' if t.caught else 'Not fixable in CCMS' }}</span> {{ t.what }}.
+          <div class="fix">{{ t.fixed }}</div></div></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<div class="grid grid-3">
+  <section class="card span-2" aria-labelledby="where">
+    <h2 id="where">Where cases are now</h2>
+    {% set colors = ['stage-1','stage-2','stage-3','stage-4'] %}
+    <div class="segbar" role="img" aria-label="{% for name, n in st.by_stage %}{{ name }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}">
+      {% for name, n in st.by_stage %}{% if n %}
+      <div class="seg" tabindex="0" data-tip="{{ name }}: {{ '{:,}'.format(n) }} cases ({{ (100*n/st.total)|round|int }}%)"
+           style="flex: {{ n }} 1 0; background: var(--{{ colors[loop.index0] }}); color: var(--stage-ink-{{ loop.index }})">
+        {% if n / st.total > 0.07 %}{{ (100*n/st.total)|round|int }}%{% endif %}
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="legend" aria-hidden="true">
+      {% for name, n in st.by_stage %}<span><span class="key" style="background: var(--{{ colors[loop.index0] }})"></span>{{ name }} <strong>{{ '{:,}'.format(n) }}</strong> ({{ (100*n/st.total)|round(1) }}%)</span>{% endfor %}
+    </div>
+    <div class="table-wrap" style="margin-top:14px">
+    <table>
+      <caption>Cases by status (select a row to list them)</caption>
+      <thead><tr><th scope="col">Stage</th><th scope="col">Status</th><th scope="col" class="num">Cases</th></tr></thead>
+      <tbody>
+      {% for s, label, n in st.by_status %}
+        <tr><td class="muted">{{ STAGE[s] }}</td><td><a href="/cases?status={{ s }}">{{ label }}</a></td><td class="num">{{ '{:,}'.format(n) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="week">
+    <h2 id="week">Needs action within 7 days</h2>
+    <div class="hero">{{ d.attention|length }}</div>
+    <p class="muted">open cases with a hearing or counter due in the next 7 days that are at risk: not yet with an ASO, unopened, or still in drafting with the counter due</p>
+    {% set whys = {} %}
+    <ul class="small" style="padding-left:18px;margin:0">
+    {% for why in ['No department','No ASO assigned','Returned by section',"ASO hasn't opened it",'ASO drafting'] %}
+      {% set n = d.attention|selectattr('why','equalto',why)|list|length %}
+      {% if n %}<li>{{ why }}: <strong>{{ n }}</strong></li>{% endif %}
+    {% endfor %}
+    </ul>
+    <p style="margin-top:12px"><a href="#attention">See the list</a></p>
+  </section>
+</div>
+
+
+<section class="card" aria-labelledby="days" id="days">
+  <h2>Where the days go, step by step</h2>
+  <p class="muted">Median days per step, with the 90th percentile marked; "case-days" is the total time all cases spent in the step. Biggest median: <strong>{{ worst.label }}</strong>, {{ worst.median|days }} days.
+  Paper steps are not recorded in CCMS: the Under Secretary's review sits inside "ASO opens → draft sent for vetting", the Law Department's review inside "Vetted → Secretary approves".</p>
+  {% set scale = d.stages|map(attribute='p90')|select|max %}
+  <div class="table-wrap">
+  <table>
+    <caption>Days per step (n = cases that completed the step). Bars: median; tick: 90th percentile.</caption>
+    <thead><tr><th scope="col">Step</th><th scope="col">Where</th><th scope="col" class="num">Cases</th><th scope="col" class="num">Median</th><th scope="col" class="num">P90</th><th scope="col" class="num">Case-days</th><th scope="col" class="barcell"><span class="sr-only">Chart</span></th></tr></thead>
+    <tbody>
+    {% for s in d.stages %}
+      {% set sub = s.label.startswith('  ') %}
+      <tr class="{{ 'sub' if sub }} {{ 'worst' if s.key == worst.key }}" tabindex="0"
+          data-tip="{{ s.label|trim }}: median {{ s.median|days }} d, P90 {{ s.p90|days }} d, {{ '{:,}'.format(s.n) }} cases, {{ '{:,}'.format(s.total|round|int) }} case-days">
+        <td>{% if sub %}<span aria-hidden="true">↳ </span>{% endif %}{{ s.label|trim }}</td>
+        <td class="muted">{{ s.where }}</td>
+        <td class="num">{{ '{:,}'.format(s.n) }}</td>
+        <td class="num"><strong>{{ s.median|days }}</strong></td>
+        <td class="num">{{ s.p90|days }}</td>
+        <td class="num">{% if not sub %}{{ '{:,}'.format(s.total|round|int) }}{% endif %}</td>
+        <td class="barcell" aria-hidden="true">{% if s.median is not none %}<div class="hbar"><div class="b" style="width: {{ (100 * s.median / scale)|round(1) }}%"></div>
+          {% if s.p90 %}<div class="p90" style="left: calc({{ (100 * s.p90 / scale)|round(1) }}% - 1px)"></div>{% endif %}</div>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="grid grid-3">
+  <section class="tile" aria-labelledby="t1">
+    <div class="label" id="t1">ASO first saw the case after its first hearing</div>
+    <div class="value">{{ '{:,}'.format(tl.aso_after_first_hearing) }} <span class="small muted">of {{ '{:,}'.format(tl.cases_with_hearing) }}</span></div>
+    <div class="sub">{{ (100*tl.aso_after_first_hearing/tl.cases_with_hearing)|round|int }}% of cases whose first hearing has passed</div>
+  </section>
+  <section class="tile" aria-labelledby="t2">
+    <div class="label" id="t2">Counters filed after the court's due date</div>
+    <div class="value">{{ '{:,}'.format(tl.filed_late) }} <span class="small muted">of {{ '{:,}'.format(tl.filed_with_due) }}</span></div>
+    <div class="sub">of every counter filed against a due date · median {{ tl.median_days_late }} days late</div>
+  </section>
+  <section class="tile" aria-labelledby="t3">
+    <div class="label" id="t3">Cases the old fetch job never fetched</div>
+    <div class="value">{{ '{:,}'.format(lf.missed) }}</div>
+    <div class="sub">{{ lf.causes.get('window failed', 0) }} lost to {{ lf.failed_runs }} failed runs · {{ lf.causes.get('stored late', 0) }} stored after their window closed</div>
+  </section>
+</div>
+
+<div class="grid grid-2">
+  <section class="card" aria-labelledby="why">
+    <h2 id="why">Why cases reached officers late: the evidence</h2>
+    <ul style="padding-left:18px">
+      <li><strong>The fetch job lost {{ '{:,}'.format(lf.missed) }} cases.</strong> Replaying its own log ({{ '{:,}'.format(lf.runs) }} runs) against the High Court feed: it saved its cursor before calling the middleware, so each of the {{ lf.failed_runs }} failed runs ({% for k, v in lf.errors.items() %}{{ v }} × {{ k }}{% if not loop.last %}, {% endif %}{% endfor %}) dropped its 2-hour window for good. Another {{ lf.causes.get('stored late', 0) }} reached the middleware after their window had closed. They came in only through the CCMS cell's manual sync.</li>
+      <li><strong>Not Decided cases waited.</strong> The old router only read "Secretary to Government, X Department,". Collectors, Tahsildars, municipalities, "Dept.", "&amp;" and typos fell to the CCMS cell's hand-routing queue: median {{ (d.stages|selectattr('key','equalto','routing:CCMS_CELL')|first).median|days }} days.</li>
+      <li><strong>Nobody is told.</strong> CCMS sent {{ '{:,}'.format(d.signals.whatsapp_total) }} WhatsApp messages this year, and {% for k, v in d.signals.whatsapp_templates.items() %}{{ '{:,}'.format(v) }} were {{ k }}{% endfor %}: login codes. ASOs log in every {{ d.signals.login_gap_median.get('SECTION_ASO', 0)|int }} days (median gap), so a new case waits {{ (d.stages|selectattr('key','equalto','first_view')|first).median|days }} days before its ASO sees it.</li>
+      <li><strong>The same case was held twice.</strong> {% if d.migration %}{{ d.migration.duplicates_merged }} duplicate rows; {{ d.migration.double_aso }} cases were with two ASOs at once.{% endif %}</li>
+      <li><strong>The longest steps are inside departments:</strong> drafting with the Under Secretary's paper review, and the Law Department + Secretary approval.</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="repairs">
+    <h2 id="repairs">Data repaired on migration</h2>
+    {% if d.migration %}{% set m = d.migration %}
+    <table>
+      <caption>Old CCMS rows checked against the High Court record</caption>
+      <tbody>
+        <tr><td>Old CCMS rows → proceedings</td><td class="num">{{ '{:,}'.format(m.legacy_rows) }} → {{ '{:,}'.format(m.proceedings) }}</td></tr>
+        <tr><td>Duplicate rows merged</td><td class="num">{{ m.duplicates_merged }}</td></tr>
+        <tr><td>Cases held by two ASOs at once</td><td class="num">{{ m.double_aso }}</td></tr>
+        <tr><td>First-hearing dates misread (dd/mm as mm/dd)</td><td class="num">{{ '{:,}'.format(m.hearing_dates_fixed) }}</td></tr>
+        <tr><td>Petitioner names cut off (30-byte limit)</td><td class="num">{{ '{:,}'.format(m.names_fixed) }}</td></tr>
+        <tr><td>Case numbers stuck at the SR number</td><td class="num">{{ m.case_no_fixed }}</td></tr>
+        <tr><td>"Not Decided" cases routed by the new router</td><td class="num">{{ m.rerouted_on_migration }}</td></tr>
+      </tbody>
+    </table>
+    {% else %}<p class="empty">No migration has run.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card" aria-labelledby="attention" id="attention">
+  <h2>Hearing or counter due within 7 days, at risk</h2>
+  <p class="muted small">Not yet with an ASO, returned, unopened, or still in drafting with the counter due. Same day: cases nobody holds yet come first.</p>
+  {{ case_table(d.attention[:40], "Most urgent first" ~ (" (first 40 of " ~ d.attention|length ~ ")" if d.attention|length > 40 else ""), empty="No open case has a hearing or counter due this week.") }}
+</section>
+
+<section class="card" aria-labelledby="depts">
+  <h2 id="depts">By department</h2>
+  <div class="table-wrap">
+  <table>
+    <caption>Sorted by overdue counters</caption>
+    <thead><tr><th scope="col">Department</th><th scope="col" class="num">Open</th><th scope="col" class="num">No ASO yet</th><th scope="col" class="num">ASO hasn't opened</th><th scope="col" class="num">Counter overdue</th><th scope="col" class="num">Median days, assigned → opened</th></tr></thead>
+    <tbody>
+    {% for r in d.departments %}
+      <tr><td>{% if r.department != '(Not decided)' %}<a href="/nodal?dept={{ r.department|urlencode }}">{{ r.department }}</a>{% else %}{{ r.department }}{% endif %}</td>
+        <td class="num">{{ r.open }}</td><td class="num">{{ r.no_aso }}</td><td class="num">{{ r.unopened }}</td>
+        <td class="num">{% if r.overdue %}<strong>{{ r.overdue }}</strong>{% else %}0{% endif %}</td><td class="num">{{ r.median_first_view|days }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="runs">
+  <h2 id="runs">Fetch job (new)</h2>
+  {% if d.runs %}
+  <div class="table-wrap"><table>
+    <caption>Latest runs, every 2 hours on the clock above, plus a daily 7-day reconcile. A failed run does not move the cursor; the next run re-reads its window. "Rows read" counts every record returned: windows overlap on purpose (6 h look-back, and both the marked-time and updated-time selectors), so the same case is read more than once and merged on its SR number, never stored twice.</caption>
+    <thead><tr><th>Run</th><th>As of</th><th>Mode</th><th>Status</th><th class="num">Rows read</th><th class="num">New</th><th class="num">Updated</th><th class="num">Unchanged</th><th>Error</th></tr></thead>
+    <tbody>{% for r in d.runs %}<tr><td>{{ r.id }}</td><td class="nowrap">{{ r.run_at|d }}</td><td>{{ r.mode }}</td>
+      <td><span class="pill {{ 'good' if r.status == 'OK' else 'critical' }}">{{ r.status }}</span></td><td class="num">{{ r.received }}</td><td class="num">{{ r.inserted }}</td><td class="num">{{ r.updated }}</td><td class="num">{{ r.unchanged }}</td><td class="small">{{ r.error or '' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No runs yet.</p>{% endif %}
+</section>
+{% endblock %}

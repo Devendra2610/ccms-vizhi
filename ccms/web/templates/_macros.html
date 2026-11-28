@@ -1,0 +1,51 @@
+{% macro urgency(c) -%}
+  {%- set hd = c.first_hearing_date|until -%}
+  {%- set due = c.ca_due_date|until -%}
+  {%- if c.status != 'CA_FILED' and due is not none and due < 0 -%}
+    <span class="pill critical">Counter overdue {{ -due }}d</span>
+  {%- elif c.status in ('NOT_DECIDED','WITH_DEPARTMENT','RETURNED_BY_SECTION','WITH_ASO') and hd is not none and 0 <= hd <= 1 -%}
+    <span class="pill critical">Hearing {{ c.first_hearing_date|when }}</span>
+  {%- elif hd is not none and 0 <= hd <= 3 -%}
+    <span class="pill serious">Hearing {{ c.first_hearing_date|when }}</span>
+  {%- elif due is not none and 0 <= due <= 3 and c.status != 'CA_FILED' -%}
+    <span class="pill serious">Counter due {{ c.ca_due_date|when }}</span>
+  {%- elif hd is not none and 0 <= hd <= 7 -%}
+    <span class="pill warning">Hearing {{ c.first_hearing_date|when }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro status(c) -%}
+  <span class="pill {% if c.status == 'CA_FILED' %}good{% elif c.status in ('NOT_DECIDED','RETURNED_BY_SECTION') %}warning{% endif %}">{{ STATUS_LABEL[c.status] }}</span>
+{%- endmacro %}
+
+{% macro case_table(rows, caption, cols=('dept','aso','status'), empty='Nothing here.') -%}
+  {% if rows %}
+  <div class="table-wrap">
+  <table>
+    <caption>{{ caption }}</caption>
+    <thead><tr>
+      <th scope="col">Case</th><th scope="col">Petitioner</th>
+      {% if 'dept' in cols %}<th scope="col">Department</th>{% endif %}
+      {% if 'aso' in cols %}<th scope="col">ASO</th>{% endif %}
+      <th scope="col">First hearing</th><th scope="col">Counter due</th>
+      {% if 'status' in cols %}<th scope="col">Status</th>{% endif %}
+      <th scope="col"><span class="sr-only">Urgency</span></th>
+    </tr></thead>
+    <tbody>
+    {% for c in rows %}
+      <tr>
+        <td class="nowrap"><a href="/cases/{{ c.id }}">{{ c.case_no }}</a>{% if c.status == 'WITH_ASO' and not c.aso_first_viewed_at %} <span class="pill">New</span>{% endif %}</td>
+        <td>{{ c.petitioner_name }}</td>
+        {% if 'dept' in cols %}<td>{{ c.department or '—' }}</td>{% endif %}
+        {% if 'aso' in cols %}<td>{{ c.aso_user_id or '—' }}</td>{% endif %}
+        <td class="nowrap">{{ c.first_hearing_date|d }}</td>
+        <td class="nowrap">{{ c.ca_due_date|d }}</td>
+        {% if 'status' in cols %}<td>{{ status(c) }}</td>{% endif %}
+        <td>{{ urgency(c) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">{{ empty }}</p>{% endif %}
+{%- endmacro %}
