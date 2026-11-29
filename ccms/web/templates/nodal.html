@@ -28,7 +28,7 @@
   <h2>{{ title }} <span class="badge-count {{ 'critical' if rows and title.startswith('Returned') }}">{{ rows|length }}</span></h2>
   {% if intro %}<p class="muted">{{ intro }}</p>{% endif %}
   {% if rows %}
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table data-noun="cases">
     <caption class="sr-only">{{ title }}</caption>
     <thead><tr><th scope="col">Due</th><th scope="col">Case</th><th scope="col">Petitioner</th><th scope="col">First hearing</th><th scope="col">Assign to ASO</th></tr></thead>
     <tbody>
@@ -45,7 +45,7 @@
           <select id="a{{ c.id }}" name="aso_user_id">
             {% for a in asos %}{% if a.user_id != c.aso_user_id or c.status != 'RETURNED_BY_SECTION' %}<option value="{{ a.user_id }}">{{ a.user_id }} ({{ load.get(a.user_id, 0) }} open)</option>{% endif %}{% endfor %}
           </select>
-          <button type="submit" class="primary">Assign</button>
+          <button type="submit" class="primary" data-busy="Assigning">Assign</button>
         </form>
         {% else %}<span class="muted small">nodal officer assigns</span>{% endif %}
       </td>
@@ -67,7 +67,7 @@
 
 <section class="card" aria-labelledby="team">
   <h2 id="team">ASOs in this department</h2>
-  <div class="table-wrap"><table><caption class="sr-only">ASOs and their open cases</caption>
+  <div class="table-wrap"><table data-noun="ASOs"><caption class="sr-only">ASOs and their open cases</caption>
     <thead><tr><th>ASO</th><th class="num">Open cases</th><th>Worklist</th></tr></thead>
     <tbody>{% for a in asos %}<tr><td>{{ a.user_id }}</td><td class="num">{{ load.get(a.user_id, 0) }}</td><td><a href="/aso?uid={{ a.user_id }}">View</a></td></tr>{% endfor %}</tbody>
   </table></div>

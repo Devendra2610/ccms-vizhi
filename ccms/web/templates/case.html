@@ -49,14 +49,14 @@
         <select id="dep" name="department" style="width:100%;margin-bottom:8px">{% for dname in DEPARTMENTS %}<option {% if suggestion and suggestion.department == dname %}selected{% endif %}>{{ dname }}</option>{% endfor %}</select>
         {% if suggestion and suggestion.department %}<p class="small muted">Router suggests {{ suggestion.department }} ({{ (suggestion.confidence*100)|round|int }}%): {{ suggestion.reasons|join('; ') }}</p>{% endif %}
         <input type="hidden" name="reason" value="">
-        <button type="submit" class="primary">Route and notify the nodal officer</button>
+        <button type="submit" class="cta" data-busy="Routing">Route and notify the nodal officer</button>
       </form>
     {% endif %}
     {% if can.assign %}
       <form method="post" action="/cases/{{ case.id }}/assign">
         <label for="aso">{{ 'Reassign to' if case.aso_user_id else 'Assign to' }} ASO</label>
         <div class="form-row"><select id="aso" name="aso_user_id">{% for a in asos %}<option value="{{ a.user_id }}" {% if a.user_id == case.aso_user_id %}selected{% endif %}>{{ a.user_id }}</option>{% endfor %}</select>
-        <button type="submit" class="primary">{{ 'Reassign' if case.aso_user_id else 'Assign' }}</button></div>
+        <button type="submit" class="cta" data-busy="Assigning">{{ 'Reassign' if case.aso_user_id else 'Assign' }}</button></div>
       </form>
     {% endif %}
     {% if can.not_ours %}
@@ -70,7 +70,7 @@
       {% for s in steps %}
         <form method="post" action="/cases/{{ case.id }}/step" style="margin-bottom:8px">
           <input type="hidden" name="action" value="{{ s }}">
-          <button type="submit" class="{{ 'primary' if loop.first }}">{{ step_labels[s] }}</button>
+          <button type="submit" class="{{ 'cta' if loop.first }}" data-busy="Recording">{{ step_labels[s] }}</button>
         </form>
       {% endfor %}
       {% if case.status == 'WITH_ASO' %}
@@ -100,7 +100,7 @@
   <form method="post" action="/cases/{{ case.id }}/ask#ask" class="form-row">
     <div style="flex:1;min-width:220px"><label for="qq">Question</label>
       <input id="qq" name="question" style="width:100%" maxlength="500" value="{{ question }}" placeholder="Why did this case reach us late? Who has it now? When is the hearing?"></div>
-    <button type="submit" class="primary">Ask</button>
+    <button type="submit" class="primary" data-busy="Asking">Ask</button>
   </form>
   {% if answer %}
     <div class="note" role="status">
@@ -124,20 +124,14 @@
       <div class="what">{{ it.text }}{% if it.actor and it.actor not in ('fetch','router','migration','CCMS') %} <span class="muted small">· {{ it.actor }}</span>{% endif %}</div>
     </li>
   {% endmacro %}
-  {% set keep = 8 %}
-  {% if items|length > keep %}
-  <details class="earlier"><summary>Show {{ items|length - keep }} earlier events</summary>
-    <ol class="timeline">{% for it in items[:items|length - keep] %}{{ event(it) }}{% endfor %}</ol>
-  </details>
-  {% endif %}
-  <ol class="timeline">{% for it in items[-keep:] %}{{ event(it) }}{% endfor %}</ol>
+  <ol class="timeline" data-collapse="end" data-first="8" data-noun="events">{% for it in items %}{{ event(it) }}{% endfor %}</ol>
 </section>
 <section class="card" aria-labelledby="addnote">
   <h2 id="addnote">Add a note</h2>
   <p class="muted small">Calls from the GP's office, instructions, anything the next officer should know. Notes become part of the history the assistant reads.</p>
   <form method="post" action="/cases/{{ case.id }}/note">
     <label for="nb">Note</label><textarea id="nb" name="body" maxlength="2000" required></textarea>
-    <button type="submit" style="margin-top:8px">Add note</button>
+    <button type="submit" style="margin-top:8px" data-busy="Adding">Add note</button>
   </form>
 </section>
 </div>

@@ -71,15 +71,13 @@
 {% endif %}
 
 {% set rows = d.attention|selectattr('why','equalto',why)|list if why else d.attention %}
-{% set limit = 200 if request.query_params.get('all') else 15 %}
 <section class="card" aria-labelledby="attention-h" id="attention">
   <div class="card-head">
     <h2 id="attention-h">{% if why %}{{ why }}, due within 7 days{% else %}At risk: hearing or counter due within 7 days{% endif %}</h2>
     {% if why %}<a href="/dashboard#attention">All {{ d.attention|length }} at-risk cases</a>{% endif %}
   </div>
   <p class="muted small">Most urgent first. On the same day, cases nobody holds yet come first.</p>
-  {{ case_table(rows[:limit], ("Showing " ~ limit ~ " of " ~ rows|length) if rows|length > limit else "", empty="No open case in this group has a hearing or counter due this week.") }}
-  {% if rows|length > limit %}<p class="more"><a href="/dashboard?{% if why %}why={{ why|urlencode }}&amp;{% endif %}all=1#attention">Show all {{ rows|length }}</a></p>{% endif %}
+  {{ case_table(rows, "", empty="No open case in this group has a hearing or counter due this week.") }}
 </section>
 
 <section class="card" aria-labelledby="where">
@@ -162,7 +160,7 @@
 <section class="card" aria-labelledby="depts">
   <h2 id="depts">By department</h2>
   <div class="table-wrap">
-  <table>
+  <table data-noun="departments">
     <caption>Sorted by overdue counters</caption>
     <thead><tr><th scope="col">Department</th><th scope="col" class="num">Open</th><th scope="col" class="num">No ASO yet</th><th scope="col" class="num">ASO hasn't opened</th><th scope="col" class="num">Counter overdue</th><th scope="col" class="num">Median days, assigned → opened</th></tr></thead>
     <tbody>

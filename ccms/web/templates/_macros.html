@@ -21,8 +21,8 @@
 {% macro case_table(rows, caption, cols=('dept','aso','status'), empty='Nothing here.') -%}
   {% if rows %}
   <div class="table-wrap">
-  <table>
-    <caption>{{ caption }}</caption>
+  <table data-noun="cases">
+    {% if caption %}<caption>{{ caption }}</caption>{% endif %}
     <thead><tr>
       <th scope="col">Due</th><th scope="col">Case</th><th scope="col">Petitioner</th>
       {% if 'dept' in cols %}<th scope="col">Department</th>{% endif %}
