@@ -226,3 +226,48 @@ td .pill { white-space: normal; border-radius: 10px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { .band { background: none; color: #000; border-bottom: 2px solid #000; } .bar, .who, footer, .clock { display: none; } .card { break-inside: avoid; } }
+
+/* Dashboard views */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: -6px 0 22px; flex-wrap: wrap; }
+.tabs a { padding: 10px 14px; text-decoration: none; color: var(--text-2); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--text); border-bottom-color: var(--border); }
+.tabs a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+
+/* Needs-action figures: the first thing on the page, each one opens its list */
+.act { margin-bottom: 20px; }
+.act h2 { font-size: 1.1rem; margin-bottom: 12px; }
+.act .grid { margin-bottom: 0; }
+a.tile-link { display: grid; gap: 2px; text-decoration: none; color: var(--text); border-left-color: var(--critical); }
+a.tile-link:nth-child(3), a.tile-link:nth-child(4) { border-left-color: var(--serious); }
+a.tile-link .value { color: var(--text); }
+a.tile-link:hover { background: var(--surface-2); }
+a.tile-link.is-on { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--accent-soft); }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+
+/* Status is plain text; only urgency gets a coloured badge */
+.status { color: var(--text-2); font-size: .88rem; }
+.status::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--border); margin-right: 6px; vertical-align: 1px; }
+.status.good { color: var(--good-text); } .status.good::before { background: var(--good); }
+.status.warning { color: var(--warning-text); } .status.warning::before { background: var(--warning); }
+.new-tag { display: inline-block; font-size: .72rem; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+td.due { width: 1%; white-space: nowrap; }
+td.due .pill { white-space: nowrap; }
+.officer-line { color: var(--text-2); margin: -2px 0 6px; font-size: .92rem; }
+
+/* Nodal officer: choose an ASO and assign on one line */
+form.assign { display: flex; gap: 6px; align-items: center; margin: 0; }
+form.assign select { min-width: 0; }
+
+/* Column headers stay visible while scrolling long tables (wide screens; small screens scroll sideways) */
+@media (min-width: 900px) {
+  .table-wrap { overflow: visible; }
+  thead th { position: sticky; top: 0; z-index: 1; }
+}
+
+/* Case page: say who does what next, and by when */
+.next-step { border-top: 3px solid var(--accent); }
+.next-what { font-size: 1.02rem; font-weight: 500; margin-bottom: 8px; }
+.next-when { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--grid); }
+details.earlier { margin-bottom: 6px; }
+details.earlier > summary { padding: 6px 0; }
+.more { margin: 12px 0 0; }

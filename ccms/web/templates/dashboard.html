@@ -5,13 +5,36 @@
 {% set st = d.status %}
 {% set tl = d.timeliness %}
 {% set lf = d.legacy_fetch %}
+{% set view = request.query_params.get('view', 'today') %}
+{% set why = request.query_params.get('why') %}
 <div class="page-head">
   <div>
-    <h1>Where court cases are, and where days are lost</h1>
-    <p class="muted">{{ '{:,}'.format(st.total) }} High Court proceedings against the State in CCMS · computed live from the case records, the High Court feed and the old system's logs.</p>
+    <h1>Court cases against the State</h1>
+    <p class="muted">{{ '{:,}'.format(st.total) }} High Court proceedings in CCMS, computed live from the case records, the High Court feed and the old system's logs.</p>
   </div>
-  <a class="btn" href="#days">Jump to days lost</a>
 </div>
+
+<nav class="tabs" aria-label="Dashboard views">
+  <a href="/dashboard" {% if view == 'today' %}aria-current="page"{% endif %}>Needs action</a>
+  <a href="/dashboard?view=days" {% if view == 'days' %}aria-current="page"{% endif %}>Where days are lost</a>
+  <a href="/dashboard?view=evidence" {% if view == 'evidence' %}aria-current="page"{% endif %}>What went wrong, and the fixes</a>
+</nav>
+
+{% if view == 'today' %}
+{% set reasons = [('No ASO assigned', 'No ASO yet', 'a nodal officer must assign it'), ('Returned by section', 'Returned', 'sent back, needs reassigning'), ("ASO hasn't opened it", 'Not opened', 'assigned, but the ASO has not looked'), ('ASO drafting', 'Still drafting', 'counter due, draft not yet sent')] %}
+<section aria-labelledby="act" class="act">
+  <h2 id="act">{{ d.attention|length }} cases have a hearing or counter due in the next 7 days and are at risk</h2>
+  <div class="grid grid-4">
+  {% for key, label, sub in reasons %}
+    {% set n = d.attention|selectattr('why','equalto',key)|list|length %}
+    <a class="tile tile-link{% if why == key %} is-on{% endif %}" href="/dashboard?why={{ key|urlencode }}#attention" {% if why == key %}aria-current="true"{% endif %}>
+      <span class="label">{{ label }}</span>
+      <span class="value">{{ n }}</span>
+      <span class="sub">{{ sub }}</span>
+    </a>
+  {% endfor %}
+  </div>
+</section>
 
 {% if d.senthil %}
 {% set s = d.senthil %}{% set c = s.case %}
@@ -47,8 +70,19 @@
 </section>
 {% endif %}
 
-<div class="grid grid-3">
-  <section class="card span-2" aria-labelledby="where">
+{% set rows = d.attention|selectattr('why','equalto',why)|list if why else d.attention %}
+{% set limit = 200 if request.query_params.get('all') else 15 %}
+<section class="card" aria-labelledby="attention-h" id="attention">
+  <div class="card-head">
+    <h2 id="attention-h">{% if why %}{{ why }}, due within 7 days{% else %}At risk: hearing or counter due within 7 days{% endif %}</h2>
+    {% if why %}<a href="/dashboard#attention">All {{ d.attention|length }} at-risk cases</a>{% endif %}
+  </div>
+  <p class="muted small">Most urgent first. On the same day, cases nobody holds yet come first.</p>
+  {{ case_table(rows[:limit], ("Showing " ~ limit ~ " of " ~ rows|length) if rows|length > limit else "", empty="No open case in this group has a hearing or counter due this week.") }}
+  {% if rows|length > limit %}<p class="more"><a href="/dashboard?{% if why %}why={{ why|urlencode }}&amp;{% endif %}all=1#attention">Show all {{ rows|length }}</a></p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="where">
     <h2 id="where">Where cases are now</h2>
     {% set colors = ['stage-1','stage-2','stage-3','stage-4'] %}
     <div class="segbar" role="img" aria-label="{% for name, n in st.by_stage %}{{ name }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}">
@@ -75,21 +109,26 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="week">
-    <h2 id="week">Needs action within 7 days</h2>
-    <div class="hero">{{ d.attention|length }}</div>
-    <p class="muted">open cases with a hearing or counter due in the next 7 days that are at risk: not yet with an ASO, unopened, or still in drafting with the counter due</p>
-    {% set whys = {} %}
-    <ul class="small" style="padding-left:18px;margin:0">
-    {% for why in ['No department','No ASO assigned','Returned by section',"ASO hasn't opened it",'ASO drafting'] %}
-      {% set n = d.attention|selectattr('why','equalto',why)|list|length %}
-      {% if n %}<li>{{ why }}: <strong>{{ n }}</strong></li>{% endif %}
-    {% endfor %}
-    </ul>
-    <p style="margin-top:12px"><a href="#attention">See the list</a></p>
+
+
+{% elif view == 'days' %}
+<div class="grid grid-3">
+  <section class="tile" aria-labelledby="t1">
+    <div class="label" id="t1">ASO first saw the case after its first hearing</div>
+    <div class="value">{{ '{:,}'.format(tl.aso_after_first_hearing) }} <span class="small muted">of {{ '{:,}'.format(tl.cases_with_hearing) }}</span></div>
+    <div class="sub">{{ (100*tl.aso_after_first_hearing/tl.cases_with_hearing)|round|int }}% of cases whose first hearing has passed</div>
+  </section>
+  <section class="tile" aria-labelledby="t2">
+    <div class="label" id="t2">Counters filed after the court's due date</div>
+    <div class="value">{{ '{:,}'.format(tl.filed_late) }} <span class="small muted">of {{ '{:,}'.format(tl.filed_with_due) }}</span></div>
+    <div class="sub">of every counter filed against a due date · median {{ tl.median_days_late }} days late</div>
+  </section>
+  <section class="tile" aria-labelledby="t3">
+    <div class="label" id="t3">Cases the old fetch job never fetched</div>
+    <div class="value">{{ '{:,}'.format(lf.missed) }}</div>
+    <div class="sub">{{ lf.causes.get('window failed', 0) }} lost to {{ lf.failed_runs }} failed runs · {{ lf.causes.get('stored late', 0) }} stored after their window closed</div>
   </section>
 </div>
-
 
 <section class="card" aria-labelledby="days" id="days">
   <h2>Where the days go, step by step</h2>
@@ -120,24 +159,24 @@
   </div>
 </section>
 
-<div class="grid grid-3">
-  <section class="tile" aria-labelledby="t1">
-    <div class="label" id="t1">ASO first saw the case after its first hearing</div>
-    <div class="value">{{ '{:,}'.format(tl.aso_after_first_hearing) }} <span class="small muted">of {{ '{:,}'.format(tl.cases_with_hearing) }}</span></div>
-    <div class="sub">{{ (100*tl.aso_after_first_hearing/tl.cases_with_hearing)|round|int }}% of cases whose first hearing has passed</div>
-  </section>
-  <section class="tile" aria-labelledby="t2">
-    <div class="label" id="t2">Counters filed after the court's due date</div>
-    <div class="value">{{ '{:,}'.format(tl.filed_late) }} <span class="small muted">of {{ '{:,}'.format(tl.filed_with_due) }}</span></div>
-    <div class="sub">of every counter filed against a due date · median {{ tl.median_days_late }} days late</div>
-  </section>
-  <section class="tile" aria-labelledby="t3">
-    <div class="label" id="t3">Cases the old fetch job never fetched</div>
-    <div class="value">{{ '{:,}'.format(lf.missed) }}</div>
-    <div class="sub">{{ lf.causes.get('window failed', 0) }} lost to {{ lf.failed_runs }} failed runs · {{ lf.causes.get('stored late', 0) }} stored after their window closed</div>
-  </section>
-</div>
+<section class="card" aria-labelledby="depts">
+  <h2 id="depts">By department</h2>
+  <div class="table-wrap">
+  <table>
+    <caption>Sorted by overdue counters</caption>
+    <thead><tr><th scope="col">Department</th><th scope="col" class="num">Open</th><th scope="col" class="num">No ASO yet</th><th scope="col" class="num">ASO hasn't opened</th><th scope="col" class="num">Counter overdue</th><th scope="col" class="num">Median days, assigned → opened</th></tr></thead>
+    <tbody>
+    {% for r in d.departments %}
+      <tr><td>{% if r.department != '(Not decided)' %}<a href="/nodal?dept={{ r.department|urlencode }}">{{ r.department }}</a>{% else %}{{ r.department }}{% endif %}</td>
+        <td class="num">{{ r.open }}</td><td class="num">{{ r.no_aso }}</td><td class="num">{{ r.unopened }}</td>
+        <td class="num">{% if r.overdue %}<strong>{{ r.overdue }}</strong>{% else %}0{% endif %}</td><td class="num">{{ r.median_first_view|days }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
+{% else %}
 <div class="grid grid-2">
   <section class="card" aria-labelledby="why">
     <h2 id="why">Why cases reached officers late: the evidence</h2>
@@ -169,29 +208,6 @@
   </section>
 </div>
 
-<section class="card" aria-labelledby="attention" id="attention">
-  <h2>Hearing or counter due within 7 days, at risk</h2>
-  <p class="muted small">Not yet with an ASO, returned, unopened, or still in drafting with the counter due. Same day: cases nobody holds yet come first.</p>
-  {{ case_table(d.attention[:40], "Most urgent first" ~ (" (first 40 of " ~ d.attention|length ~ ")" if d.attention|length > 40 else ""), empty="No open case has a hearing or counter due this week.") }}
-</section>
-
-<section class="card" aria-labelledby="depts">
-  <h2 id="depts">By department</h2>
-  <div class="table-wrap">
-  <table>
-    <caption>Sorted by overdue counters</caption>
-    <thead><tr><th scope="col">Department</th><th scope="col" class="num">Open</th><th scope="col" class="num">No ASO yet</th><th scope="col" class="num">ASO hasn't opened</th><th scope="col" class="num">Counter overdue</th><th scope="col" class="num">Median days, assigned → opened</th></tr></thead>
-    <tbody>
-    {% for r in d.departments %}
-      <tr><td>{% if r.department != '(Not decided)' %}<a href="/nodal?dept={{ r.department|urlencode }}">{{ r.department }}</a>{% else %}{{ r.department }}{% endif %}</td>
-        <td class="num">{{ r.open }}</td><td class="num">{{ r.no_aso }}</td><td class="num">{{ r.unopened }}</td>
-        <td class="num">{% if r.overdue %}<strong>{{ r.overdue }}</strong>{% else %}0{% endif %}</td><td class="num">{{ r.median_first_view|days }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-</section>
-
 <section class="card" aria-labelledby="runs">
   <h2 id="runs">Fetch job (new)</h2>
   {% if d.runs %}
@@ -203,4 +219,5 @@
   </table></div>
   {% else %}<p class="empty">No runs yet.</p>{% endif %}
 </section>
+{% endif %}
 {% endblock %}

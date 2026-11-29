@@ -4,7 +4,8 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>{% if me %}{{ me.user_id }} · {{ me.designation }}{% else %}ASO worklist{% endif %}</h1>
+    <h1>{% if me and user.user_id == me.user_id %}My cases{% elif me %}Cases with {{ me.user_id }}{% else %}ASO worklist{% endif %}</h1>
+    {% if me %}<p class="officer-line">{{ me.designation }} ({{ me.user_id }})</p>{% endif %}
     <p class="muted">Most urgent first. You get a WhatsApp message the moment a case is assigned to you, and again if its hearing is close and you haven't opened it. {{ done }} counters filed.</p>
   </div>
 </div>
@@ -13,15 +14,15 @@
 {% else %}
 <section class="card" aria-labelledby="new">
   <h2 id="new">New: not opened yet <span class="badge-count {{ 'critical' if unopened }}">{{ unopened|length }}</span></h2>
-  {{ case_table(unopened, "Opening a case marks it as seen", cols=(), empty="Nothing new.") }}
+  {{ case_table(unopened, "Opening a case marks it as seen", cols=(), empty="You're up to date. New cases appear here, and you get a WhatsApp message for each.") }}
 </section>
 <section class="card" aria-labelledby="draft">
   <h2 id="draft">Drafting the counter</h2>
-  {{ case_table(drafting, "Send the draft for vetting from the case page", cols=('status',), empty="Nothing in drafting.") }}
+  {{ case_table(drafting, "Open a case to send its draft for vetting", cols=(), empty="No counters in drafting.") }}
 </section>
 <section class="card" aria-labelledby="later">
   <h2 id="later">After drafting: vetting, approval, filing</h2>
-  {{ case_table(later, "Record each step on the case page", cols=('status',), empty="Nothing here.") }}
+  {{ case_table(later, "Record each step on the case page", cols=('status',), empty="No cases are waiting on vetting, approval or filing.") }}
 </section>
 {% endif %}
 {% endblock %}

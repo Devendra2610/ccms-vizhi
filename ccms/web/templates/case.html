@@ -27,8 +27,22 @@
     </dl>
   </section>
 
-  <section class="card" aria-labelledby="act">
-    <h2 id="act">What happens next</h2>
+  <section class="card next-step" aria-labelledby="act">
+    <h2 id="act">Next step</h2>
+    {% set who_aso = 'ASO ' ~ (case.aso_user_id or '') %}
+    <p class="next-what">{% if case.status == 'NOT_DECIDED' %}The CCMS cell routes it to a department.
+      {% elif case.status == 'WITH_DEPARTMENT' %}The {{ case.department }} nodal officer assigns an ASO.
+      {% elif case.status == 'RETURNED_BY_SECTION' %}The nodal officer reassigns it: the section returned it.
+      {% elif case.status == 'WITH_ASO' and not case.aso_first_viewed_at %}{{ who_aso }} opens the case and starts the counter.
+      {% elif case.status == 'WITH_ASO' %}{{ who_aso }} finishes the draft counter and sends it for vetting.
+      {% elif case.status == 'IN_VETTING' %}The law officer vets the draft; {{ who_aso }} records the result.
+      {% elif case.status == 'VETTED' %}The Secretary approves the counter; {{ who_aso }} records it.
+      {% elif case.status == 'SECRETARY_APPROVED' %}{{ who_aso }} files the counter in court.
+      {% else %}Nothing: the counter affidavit is filed.{% endif %}</p>
+    {% if case.status != 'CA_FILED' %}
+    <p class="next-when">{{ urgency(case) }}
+      {% if case.first_hearing_date %}<span class="small muted">Hearing {{ case.first_hearing_date|d }} ({{ case.first_hearing_date|when }}){% if case.ca_due_date %}, counter due {{ case.ca_due_date|d }} ({{ case.ca_due_date|when }}){% endif %}</span>{% endif %}</p>
+    {% endif %}
     {% if can.route %}
       <form method="post" action="/cases/{{ case.id }}/route">
         <label for="dep">Route to department</label>
@@ -74,8 +88,8 @@
         <div class="form-row"><input id="due" name="due" type="date" value="{{ case.ca_due_date.isoformat() if case.ca_due_date else '' }}" required><button type="submit">Save</button></div>
       </form>
     {% endif %}
-    {% if not (can.route or can.assign or can.aso or can.due) %}
-      <p class="muted">{% if case.status == 'NOT_DECIDED' %}Waiting for the CCMS cell to route it.{% elif case.status in ('WITH_DEPARTMENT','RETURNED_BY_SECTION') %}Waiting for the {{ case.department }} nodal officer to assign an ASO.{% elif case.status == 'CA_FILED' %}Counter affidavit filed.{% else %}With {{ case.aso_user_id }}.{% endif %}</p>
+    {% if not (can.route or can.assign or can.aso or can.due) and case.status != 'CA_FILED' %}
+      <p class="small muted">You can follow this case; the officer above records the next step.</p>
     {% endif %}
   </section>
 </div>
@@ -104,14 +118,19 @@
 <div class="grid grid-3">
 <section class="card span-2" aria-labelledby="hist">
   <h2 id="hist">History</h2>
-  <ol class="timeline">
-  {% for it in items %}
+  {% macro event(it) %}
     <li class="{{ 'future' if it.at > now }}">
       <div class="when">{{ it.at|d }}<span class="tag">{{ it.where }}</span></div>
       <div class="what">{{ it.text }}{% if it.actor and it.actor not in ('fetch','router','migration','CCMS') %} <span class="muted small">· {{ it.actor }}</span>{% endif %}</div>
     </li>
-  {% endfor %}
-  </ol>
+  {% endmacro %}
+  {% set keep = 8 %}
+  {% if items|length > keep %}
+  <details class="earlier"><summary>Show {{ items|length - keep }} earlier events</summary>
+    <ol class="timeline">{% for it in items[:items|length - keep] %}{{ event(it) }}{% endfor %}</ol>
+  </details>
+  {% endif %}
+  <ol class="timeline">{% for it in items[-keep:] %}{{ event(it) }}{% endfor %}</ol>
 </section>
 <section class="card" aria-labelledby="addnote">
   <h2 id="addnote">Add a note</h2>
