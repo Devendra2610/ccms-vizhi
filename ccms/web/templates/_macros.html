@@ -1,27 +1,31 @@
+{% macro icon(name, cls='') %}<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>{% endmacro %}
+
 {% macro urgency(c) -%}
   {%- set hd = c.first_hearing_date|until -%}
   {%- set due = c.ca_due_date|until -%}
   {%- if c.status != 'CA_FILED' and due is not none and due < 0 -%}
-    <span class="pill critical">Counter overdue {{ -due }}d</span>
+    <span class="pill critical">{{ icon('alert') }}Counter overdue {{ -due }}d</span>
   {%- elif c.status in ('NOT_DECIDED','WITH_DEPARTMENT','RETURNED_BY_SECTION','WITH_ASO') and hd is not none and 0 <= hd <= 1 -%}
-    <span class="pill critical">Hearing {{ c.first_hearing_date|when }}</span>
+    <span class="pill critical">{{ icon('gavel') }}Hearing {{ c.first_hearing_date|when }}</span>
   {%- elif hd is not none and 0 <= hd <= 3 -%}
-    <span class="pill serious">Hearing {{ c.first_hearing_date|when }}</span>
+    <span class="pill serious">{{ icon('gavel') }}Hearing {{ c.first_hearing_date|when }}</span>
   {%- elif due is not none and 0 <= due <= 3 and c.status != 'CA_FILED' -%}
-    <span class="pill serious">Counter due {{ c.ca_due_date|when }}</span>
+    <span class="pill serious">{{ icon('calendar') }}Counter due {{ c.ca_due_date|when }}</span>
   {%- elif hd is not none and 0 <= hd <= 7 -%}
-    <span class="pill warning">Hearing {{ c.first_hearing_date|when }}</span>
+    <span class="pill warning">{{ icon('gavel') }}Hearing {{ c.first_hearing_date|when }}</span>
   {%- endif -%}
 {%- endmacro %}
 
 {% macro status(c) -%}
-  <span class="status{% if c.status == 'CA_FILED' %} good{% elif c.status in ('NOT_DECIDED','RETURNED_BY_SECTION') %} warning{% endif %}">{{ STATUS_LABEL[c.status] }}</span>
+  {%- set tone = {'NOT_DECIDED':'warning','WITH_DEPARTMENT':'warning','RETURNED_BY_SECTION':'critical','WITH_ASO':'info','IN_VETTING':'info','VETTED':'info','SECRETARY_APPROVED':'good','CA_FILED':'good'}[c.status] -%}
+  {%- set ic = {'warning':'clock','critical':'undo','info':'pen','good':'check'}[tone] -%}
+  <span class="badge {{ tone }}">{{ icon(ic) }}{{ STATUS_LABEL[c.status] }}</span>
 {%- endmacro %}
 
-{% macro case_table(rows, caption, cols=('dept','aso','status'), empty='Nothing here.') -%}
+{% macro case_table(rows, caption, cols=('dept','aso','status'), empty='Nothing here.', mode='') -%}
   {% if rows %}
   <div class="table-wrap">
-  <table data-noun="cases">
+  <table data-noun="cases"{% if mode %} data-mode="{{ mode }}"{% endif %}>
     {% if caption %}<caption>{{ caption }}</caption>{% endif %}
     <thead><tr>
       <th scope="col">Due</th><th scope="col">Case</th><th scope="col">Petitioner</th>

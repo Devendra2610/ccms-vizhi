@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import urgency %}
+{% from "_macros.html" import urgency, icon %}
 {% block title %}CCMS cell{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -17,16 +17,16 @@
 </div>
 
 <div class="grid grid-4">
-  <div class="tile"><div class="label">Not decided</div><div class="value">{{ undecided|length }}</div><div class="sub">cases the router could not place</div></div>
-  <div class="tile"><div class="label">Last scheduled run</div><div class="value small" style="font-size:1rem">{{ sched.last_tick|d if sched.last_tick else 'not yet in this process' }}</div><div class="sub">every 2 hours; reconcile daily</div></div>
-  <div class="tile"><div class="label">Cursors</div><div class="value" style="font-size:.95rem">{% for c in cursors %}{{ c.k[7:] }}: {{ c.v[:16] }}<br>{% else %}none{% endfor %}</div><div class="sub">move only after records are committed</div></div>
-  <div class="tile"><div class="label">AI service</div><div class="value" style="font-size:1rem">{% if ai %}<span class="pill good">Up</span>{% else %}<span class="pill critical">Down</span>{% endif %}</div><div class="sub">{% if ai and ai.llm %}LLM: {{ ai.llm_model }}{% elif ai %}no LLM configured: assistant quotes records{% else %}routing falls back to local rules{% endif %}</div></div>
+  <div class="tile"><span class="kpi-ic warning">{{ icon('alert') }}</span><div class="label">Not decided</div><div class="value">{{ undecided|length }}</div><div class="sub">cases the router could not place</div></div>
+  <div class="tile"><span class="kpi-ic info">{{ icon('clock') }}</span><div class="label">Last scheduled run</div><div class="value small" style="font-size:1rem">{{ sched.last_tick|d if sched.last_tick else 'not yet in this process' }}</div><div class="sub">every 2 hours; reconcile daily</div></div>
+  <div class="tile"><span class="kpi-ic ">{{ icon('activity') }}</span><div class="label">Cursors</div><div class="value" style="font-size:.95rem">{% for c in cursors %}{{ c.k[7:] }}: {{ c.v[:16] }}<br>{% else %}none{% endfor %}</div><div class="sub">move only after records are committed</div></div>
+  <div class="tile"><span class="kpi-ic ">{{ icon('assistant') }}</span><div class="label">AI service</div><div class="value" style="font-size:1rem">{% if ai %}<span class="pill good">Up</span>{% else %}<span class="pill critical">Down</span>{% endif %}</div><div class="sub">{% if ai and ai.llm %}LLM: {{ ai.llm_model }}{% elif ai %}no LLM configured: assistant quotes records{% else %}routing falls back to local rules{% endif %}</div></div>
 </div>
 
 <section class="card" aria-labelledby="queue">
   <h2 id="queue">Not decided: route these</h2>
   {% if undecided %}
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table data-noun="cases">
     <caption class="sr-only">Cases without a department</caption>
     <thead><tr><th>Case</th><th>Respondents</th><th>Hearing</th><th>Route to</th></tr></thead>
     <tbody>
@@ -57,7 +57,7 @@
 <section class="card" aria-labelledby="runs">
   <h2 id="runs">Fetch runs</h2>
   {% if runs %}
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table data-noun="runs">
     <caption>Every run is recorded; failures alert the cell and are re-covered by the next run.</caption>
     <thead><tr><th>#</th><th>As of</th><th>Mode</th><th>Status</th><th class="num">Recv</th><th class="num">New</th><th class="num">Upd</th><th class="num">Tries</th></tr></thead>
     <tbody>{% for r in runs %}<tr title="{{ r.error or '' }}"><td>{{ r.id }}</td><td class="nowrap small">{{ r.run_at|d }}</td><td class="small">{{ r.mode }}</td>

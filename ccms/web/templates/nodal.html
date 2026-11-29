@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import case_table, urgency %}
+{% from "_macros.html" import case_table, urgency, icon %}
 {% block title %}{{ department }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -17,10 +17,10 @@
 </div>
 
 <div class="grid grid-4">
-  <div class="tile"><div class="label">Returned by section</div><div class="value">{{ returned|length }}</div><div class="sub">reassign today</div></div>
-  <div class="tile"><div class="label">New, assign an ASO</div><div class="value">{{ new|length }}</div><div class="sub">you get a WhatsApp for each</div></div>
-  <div class="tile"><div class="label">With your ASOs</div><div class="value">{{ with_aso|length }}</div><div class="sub">{{ with_aso|selectattr('status','equalto','WITH_ASO')|rejectattr('aso_first_viewed_at')|list|length }} not opened yet</div></div>
-  <div class="tile"><div class="label">Likely yours, not yet marked</div><div class="value"><a href="/efilings?dept={{ department|urlencode }}">E-filings</a></div><div class="sub">raw filings naming your department, before Registry marks them</div></div>
+  <div class="tile"><span class="kpi-ic {{ 'critical' if returned else '' }}">{{ icon('undo') }}</span><span class="label">Returned by section</span><span class="value">{{ returned|length }}</span><span class="sub">Reassign these today</span></div>
+  <div class="tile"><span class="kpi-ic {{ 'warning' if new else '' }}">{{ icon('inbox') }}</span><span class="label">New, assign an ASO</span><span class="value">{{ new|length }}</span><span class="sub">You get a WhatsApp for each</span></div>
+  <div class="tile"><span class="kpi-ic info">{{ icon('users') }}</span><span class="label">With your ASOs</span><span class="value">{{ with_aso|length }}</span><span class="sub">{{ with_aso|selectattr('status','equalto','WITH_ASO')|rejectattr('aso_first_viewed_at')|list|length }} not opened yet</span></div>
+  <a class="tile tile-link" href="/efilings?dept={{ department|urlencode }}"><span class="kpi-ic">{{ icon('efilings') }}</span><span class="label">Likely yours, not yet marked</span><span class="value">E-filings</span><span class="sub">Raw filings naming your department, before the Registry marks them</span></a>
 </div>
 
 {% macro assign_rows(rows, title, intro) %}

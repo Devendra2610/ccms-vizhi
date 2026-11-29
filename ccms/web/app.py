@@ -468,6 +468,25 @@ def api_llm_models():
         return {"error": str(e)}
 
 
+@app.get("/api/notifications")
+def api_notifications(request: Request):
+    """The signed-in officer's own WhatsApp notifications, newest first, for the header bell (read-only)."""
+    user = require(request)
+    with get_db().tx() as c:
+        rows = c.all("SELECT id, case_id, template, body, created_at FROM notifications WHERE user_id = ? "
+                     "ORDER BY created_at DESC, id DESC LIMIT 30", (user["user_id"],))
+    labels = {"CCMS_HEARING_ALERT": ("Hearing alert", "high"), "CCMS_FETCH_FAILED": ("Fetch failed", "high"),
+              "CCMS_UNROUTED": ("Needs routing", "high"), "CCMS_ASSIGNED": ("Assigned to you", "normal"),
+              "CCMS_NEW_CASE": ("New case", "normal"), "CCMS_RETURNED": ("Returned by section", "high")}
+    out = []
+    for r in rows:
+        label, prio = labels.get(r["template"], (r["template"].replace("CCMS_", "").replace("_", " ").capitalize(), "normal"))
+        at = r["created_at"]
+        out.append({"id": r["id"], "case_id": r["case_id"], "category": label, "priority": prio, "body": r["body"],
+                    "at": at.isoformat(sep=" ", timespec="minutes") if hasattr(at, "isoformat") else str(at)[:16]})
+    return {"items": out}
+
+
 @app.get("/api/health")
 def api_health():
     with get_db().tx() as c:

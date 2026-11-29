@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}E-filings{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -9,10 +10,10 @@
 </div>
 
 <div class="grid grid-4">
-  <div class="tile"><div class="label">Filings</div><div class="value">{{ counts.all }}</div><div class="sub">unlabelled sample from the pack</div></div>
-  <div class="tile"><div class="label">State is a respondent</div><div class="value">{{ counts.state }}</div><div class="sub">flagged if rules OR model say so</div></div>
-  <div class="tile"><div class="label">Flagged for review</div><div class="value">{{ counts.review }}</div><div class="sub">rules and model disagree, or confidence &lt; 80%</div></div>
-  <div class="tile"><div class="label">Cross-validated (labelled, 5-fold)</div>
+  <div class="tile"><span class="kpi-ic ">{{ icon('efilings') }}</span><div class="label">Filings</div><div class="value">{{ counts.all }}</div><div class="sub">unlabelled sample from the pack</div></div>
+  <div class="tile"><span class="kpi-ic info">{{ icon('scale') }}</span><div class="label">State is a respondent</div><div class="value">{{ counts.state }}</div><div class="sub">flagged if rules OR model say so</div></div>
+  <div class="tile"><span class="kpi-ic warning">{{ icon('alert') }}</span><div class="label">Flagged for review</div><div class="value">{{ counts.review }}</div><div class="sub">rules and model disagree, or confidence &lt; 80%</div></div>
+  <div class="tile"><span class="kpi-ic ">{{ icon('check') }}</span><div class="label">Cross-validated (labelled, 5-fold)</div>
     {% if evaluation %}<div class="value" style="font-size:1.1rem">State recall {{ (evaluation.state_recall*100)|round(1) }}%</div>
     <div class="sub">precision {{ (evaluation.state_precision*100)|round(1) }}% · department {{ (evaluation.department_accuracy*100)|round(1) }}% · {{ evaluation.n }} filings</div>
     {% else %}<div class="value" style="font-size:1rem">AI service unreachable</div><div class="sub">showing rule-based routing</div>{% endif %}</div>
@@ -29,7 +30,7 @@
     <button type="submit">Filter</button>
   </form>
   <p class="small muted">Why the least-sure ones are least sure: the department is not named. Either the State appears only after a central party (Union of India as R-1), or the filing names only a field office (an SP, a Registrar, a Dean) whose department is inferred from the office.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table data-noun="filings">
     <caption>{{ items|length }} filings{% if service != 'ai' %} (AI service unreachable; rule-based){% endif %}</caption>
     <thead><tr><th>Filing</th><th>Respondents</th><th>Prayer</th><th>Proposed department</th><th class="num">Confidence</th></tr></thead>
     <tbody>

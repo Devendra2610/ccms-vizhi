@@ -1,17 +1,20 @@
 {% extends "base.html" %}
-{% from "_macros.html" import urgency, status %}
+{% from "_macros.html" import urgency, status, icon %}
 {% block title %}{{ case.case_no }}{% endblock %}
+{% block crumbs %}<li><a href="/cases">Cases</a></li><li aria-current="page">{{ case.case_no }}</li>{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>{{ case.case_no }}</h1>
-    <p class="muted" style="margin:0">{{ case.case_type }} · {{ case.court }} · SR {{ case.sr_no }} · CNR {{ case.cnr }}</p>
+    <p>{{ case.case_type }} · {{ case.court }} · SR {{ case.sr_no }} · CNR {{ case.cnr }}</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">{{ status(case) }} {{ urgency(case) }}</div>
 </div>
 
-<div class="grid grid-3">
-  <section class="card span-2" aria-labelledby="facts">
+<div class="case-layout">
+  <div class="case-main" data-tabs="Case sections">
+    <div id="overview" data-tab="Overview" data-icon="info">
+  <section class="card" aria-labelledby="facts">
     <h2 id="facts">Case</h2>
     <dl class="facts">
       <dt>Petitioner</dt><dd>{{ case.petitioner_name }}</dd>
@@ -26,7 +29,53 @@
         <div class="small muted">Separate proceedings in the same case (a WP and the petitions filed inside it), each tracked on its own.</div></dd>{% endif %}
     </dl>
   </section>
-
+    </div>
+    <div id="assistant" data-tab="Ask the assistant" data-icon="assistant">
+<section class="card" aria-labelledby="ask">
+  <h2 id="ask">Ask about this case</h2>
+  <p class="muted small">Answers come only from this case's history below: tickets, WhatsApp messages, notes and every recorded step. Each answer cites its records.</p>
+  <form method="post" action="/cases/{{ case.id }}/ask#ask" class="form-row">
+    <div style="flex:1;min-width:220px"><label for="qq">Question</label>
+      <input id="qq" name="question" style="width:100%" maxlength="500" value="{{ question }}" placeholder="Why did this case reach us late? Who has it now? When is the hearing?"></div>
+    <button type="submit" class="primary" data-busy="Asking">Ask</button>
+  </form>
+  {% if answer %}
+    <div class="note" role="status">
+      <div class="answer">{{ answer.answer }}</div>
+      <p class="small muted" style="margin:6px 0 0">{% if answer.mode == 'llm' %}Answered by {{ answer.model }} from the records below.{% else %}{{ answer.note or '' }}{% endif %}</p>
+    </div>
+    {% if answer.sources %}
+    <details><summary>Records used ({{ answer.sources|length }})</summary>
+      <ol class="sources">{% for s in answer.sources %}<li>{% if s.at %}{{ s.at }} · {% endif %}{{ s.source }}: {{ s.text }}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+  {% endif %}
+</section>
+    </div>
+    <div id="history" data-tab="History" data-icon="history" data-count="{{ items|length }}">
+<section class="card span-2" aria-labelledby="hist">
+  <h2 id="hist">History</h2>
+  {% macro event(it) %}
+    <li class="{{ 'future' if it.at > now }}">
+      <div class="when">{{ it.at|d }}<span class="tag">{{ it.where }}</span></div>
+      <div class="what">{{ it.text }}{% if it.actor and it.actor not in ('fetch','router','migration','CCMS') %} <span class="muted small">· {{ it.actor }}</span>{% endif %}</div>
+    </li>
+  {% endmacro %}
+  <ol class="timeline" data-collapse="end" data-first="8" data-noun="events">{% for it in items %}{{ event(it) }}{% endfor %}</ol>
+</section>
+    </div>
+    <div id="notes" data-tab="Add a note" data-icon="note">
+<section class="card" aria-labelledby="addnote">
+  <h2 id="addnote">Add a note</h2>
+  <p class="muted small">Calls from the GP's office, instructions, anything the next officer should know. Notes become part of the history the assistant reads.</p>
+  <form method="post" action="/cases/{{ case.id }}/note">
+    <label for="nb">Note</label><textarea id="nb" name="body" maxlength="2000" required></textarea>
+    <button type="submit" style="margin-top:8px" data-busy="Adding">Add note</button>
+  </form>
+</section>
+    </div>
+  </div>
+  <aside class="case-aside" aria-label="Next step">
   <section class="card next-step" aria-labelledby="act">
     <h2 id="act">Next step</h2>
     {% set who_aso = 'ASO ' ~ (case.aso_user_id or '') %}
@@ -61,7 +110,7 @@
     {% endif %}
     {% if can.not_ours %}
       <details><summary>Not our department</summary>
-        <form method="post" action="/cases/{{ case.id }}/not-ours" style="margin-top:8px">
+        <form method="post" action="/cases/{{ case.id }}/not-ours" style="margin-top:8px" data-confirm="The case goes back to the CCMS cell to be routed again, and your department stops seeing it." data-confirm-title="Return this case to the CCMS cell?" data-confirm-ok="Return to CCMS cell">
           <label for="no">Why? (goes to the CCMS cell)</label><textarea id="no" name="reason" required></textarea>
           <button type="submit" class="danger">Return to CCMS cell</button>
         </form></details>
@@ -75,7 +124,7 @@
       {% endfor %}
       {% if case.status == 'WITH_ASO' %}
       <details><summary>Not our subject</summary>
-        <form method="post" action="/cases/{{ case.id }}/reject" style="margin-top:8px">
+        <form method="post" action="/cases/{{ case.id }}/reject" style="margin-top:8px" data-confirm="The case goes back to your nodal officer to be reassigned. It leaves your list." data-confirm-title="Return this case to the nodal officer?" data-confirm-ok="Return to nodal officer">
           <label for="rj">Which section or department should have it?</label><textarea id="rj" name="reason" required></textarea>
           <button type="submit" class="danger">Return to nodal officer</button>
         </form></details>
@@ -92,47 +141,6 @@
       <p class="small muted">You can follow this case; the officer above records the next step.</p>
     {% endif %}
   </section>
-</div>
-
-<section class="card" aria-labelledby="ask">
-  <h2 id="ask">Ask about this case</h2>
-  <p class="muted small">Answers come only from this case's history below: tickets, WhatsApp messages, notes and every recorded step. Each answer cites its records.</p>
-  <form method="post" action="/cases/{{ case.id }}/ask#ask" class="form-row">
-    <div style="flex:1;min-width:220px"><label for="qq">Question</label>
-      <input id="qq" name="question" style="width:100%" maxlength="500" value="{{ question }}" placeholder="Why did this case reach us late? Who has it now? When is the hearing?"></div>
-    <button type="submit" class="primary" data-busy="Asking">Ask</button>
-  </form>
-  {% if answer %}
-    <div class="note" role="status">
-      <div class="answer">{{ answer.answer }}</div>
-      <p class="small muted" style="margin:6px 0 0">{% if answer.mode == 'llm' %}Answered by {{ answer.model }} from the records below.{% else %}{{ answer.note or '' }}{% endif %}</p>
-    </div>
-    {% if answer.sources %}
-    <details><summary>Records used ({{ answer.sources|length }})</summary>
-      <ol class="sources">{% for s in answer.sources %}<li>{% if s.at %}{{ s.at }} · {% endif %}{{ s.source }}: {{ s.text }}</li>{% endfor %}</ol>
-    </details>
-    {% endif %}
-  {% endif %}
-</section>
-
-<div class="grid grid-3">
-<section class="card span-2" aria-labelledby="hist">
-  <h2 id="hist">History</h2>
-  {% macro event(it) %}
-    <li class="{{ 'future' if it.at > now }}">
-      <div class="when">{{ it.at|d }}<span class="tag">{{ it.where }}</span></div>
-      <div class="what">{{ it.text }}{% if it.actor and it.actor not in ('fetch','router','migration','CCMS') %} <span class="muted small">· {{ it.actor }}</span>{% endif %}</div>
-    </li>
-  {% endmacro %}
-  <ol class="timeline" data-collapse="end" data-first="8" data-noun="events">{% for it in items %}{{ event(it) }}{% endfor %}</ol>
-</section>
-<section class="card" aria-labelledby="addnote">
-  <h2 id="addnote">Add a note</h2>
-  <p class="muted small">Calls from the GP's office, instructions, anything the next officer should know. Notes become part of the history the assistant reads.</p>
-  <form method="post" action="/cases/{{ case.id }}/note">
-    <label for="nb">Note</label><textarea id="nb" name="body" maxlength="2000" required></textarea>
-    <button type="submit" style="margin-top:8px" data-busy="Adding">Add note</button>
-  </form>
-</section>
+  </aside>
 </div>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import urgency, status, case_table %}
+{% from "_macros.html" import urgency, status, case_table, icon %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 {% set st = d.status %}
@@ -10,7 +10,11 @@
 <div class="page-head">
   <div>
     <h1>Court cases against the State</h1>
-    <p class="muted">{{ '{:,}'.format(st.total) }} High Court proceedings in CCMS, computed live from the case records, the High Court feed and the old system's logs.</p>
+    <p>{{ '{:,}'.format(st.total) }} High Court proceedings in CCMS, computed live from the case records, the High Court feed and the old system's logs.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-secondary" href="/cases">{{ icon('search') }}Find a case</a>
+    {% if d.senthil %}<a class="btn primary" href="/cases/{{ d.senthil.case.id }}">{{ icon('gavel') }}Open {{ d.senthil.case.case_no }}</a>{% endif %}
   </div>
 </div>
 
@@ -21,13 +25,14 @@
 </nav>
 
 {% if view == 'today' %}
-{% set reasons = [('No ASO assigned', 'No ASO yet', 'a nodal officer must assign it'), ('Returned by section', 'Returned', 'sent back, needs reassigning'), ("ASO hasn't opened it", 'Not opened', 'assigned, but the ASO has not looked'), ('ASO drafting', 'Still drafting', 'counter due, draft not yet sent')] %}
+{% set reasons = [('No ASO assigned', 'No ASO yet', 'A nodal officer must assign it', 'user-x', 'critical'), ('Returned by section', 'Returned', 'Sent back, needs reassigning', 'undo', 'critical'), ("ASO hasn't opened it", 'Not opened', "Assigned, but the ASO hasn't looked", 'eye-off', 'warning'), ('ASO drafting', 'Still drafting', 'Counter due, draft not yet sent', 'pen', 'warning')] %}
 <section aria-labelledby="act" class="act">
   <h2 id="act">{{ d.attention|length }} cases have a hearing or counter due in the next 7 days and are at risk</h2>
   <div class="grid grid-4">
-  {% for key, label, sub in reasons %}
+  {% for key, label, sub, ic, tone in reasons %}
     {% set n = d.attention|selectattr('why','equalto',key)|list|length %}
     <a class="tile tile-link{% if why == key %} is-on{% endif %}" href="/dashboard?why={{ key|urlencode }}#attention" {% if why == key %}aria-current="true"{% endif %}>
+      <span class="kpi-ic {{ tone }}">{{ icon(ic) }}</span>
       <span class="label">{{ label }}</span>
       <span class="value">{{ n }}</span>
       <span class="sub">{{ sub }}</span>
@@ -77,7 +82,7 @@
     {% if why %}<a href="/dashboard#attention">All {{ d.attention|length }} at-risk cases</a>{% endif %}
   </div>
   <p class="muted small">Most urgent first. On the same day, cases nobody holds yet come first.</p>
-  {{ case_table(rows, "", empty="No open case in this group has a hearing or counter due this week.") }}
+  {{ case_table(rows, "", empty="No open case in this group has a hearing or counter due this week.", mode="preview") }}
 </section>
 
 <section class="card" aria-labelledby="where">
@@ -209,7 +214,7 @@
 <section class="card" aria-labelledby="runs">
   <h2 id="runs">Fetch job (new)</h2>
   {% if d.runs %}
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table data-noun="runs">
     <caption>Latest runs, every 2 hours on the clock above, plus a daily 7-day reconcile. A failed run does not move the cursor; the next run re-reads its window. "Rows read" counts every record returned: windows overlap on purpose (6 h look-back, and both the marked-time and updated-time selectors), so the same case is read more than once and merged on its SR number, never stored twice.</caption>
     <thead><tr><th>Run</th><th>As of</th><th>Mode</th><th>Status</th><th class="num">Rows read</th><th class="num">New</th><th class="num">Updated</th><th class="num">Unchanged</th><th>Error</th></tr></thead>
     <tbody>{% for r in d.runs %}<tr><td>{{ r.id }}</td><td class="nowrap">{{ r.run_at|d }}</td><td>{{ r.mode }}</td>

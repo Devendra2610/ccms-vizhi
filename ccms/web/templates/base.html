@@ -6,132 +6,116 @@
 <title>{% block title %}CCMS{% endblock %} | CCMS, Government of Tamil Nadu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@700;800&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=3">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%235865f2%22/%3E%3C/svg%3E">
-<script>try{var t=localStorage.getItem("ccms-theme");if(t==="light")document.documentElement.dataset.theme="light";}catch(e){}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/style.css?v=4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23172B4D%22/%3E%3C/svg%3E">
+<script>try{if(localStorage.getItem("ccms-sidebar")==="collapsed")document.documentElement.classList.add("sb-collapsed");}catch(e){}</script>
 </head>
-<body>
+{% macro icon(name, cls='') %}<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>{% endmacro %}
+<body class="{{ 'has-shell' if user else 'no-shell' }}">
+{% include "_icons.html" %}
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="band">
-    <a class="brand" href="/">
-      <span class="seal" aria-hidden="true"><svg viewBox="0 0 40 40" width="30" height="30"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="20" cy="20" r="14.5" fill="none" stroke="currentColor" stroke-width=".8" opacity=".6"/><path d="M20 9.5v20M13 13.5h14M14.5 13.5l-3.5 7.5h7zM25.5 13.5l-3.5 7.5h7zM15 29.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <span class="brand-text"><span class="gov">Government of Tamil Nadu</span><span class="name">Court Case Monitoring System</span></span>
+
+{% if user %}
+{% set p = request.url.path %}
+{% set w = (user.designation or user.user_id).split(',')[0].split() %}{% set initials = ((w[0][0] ~ w[1][0]) if w|length > 1 else w[0][:2])|upper %}
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <div class="sb-head">
+    <a class="brand" href="/" title="Court Case Monitoring System">
+      <span class="brand-mark">{{ icon('scale') }}</span>
+      <span class="brand-text"><span class="name">CCMS</span><span class="gov">Government of Tamil Nadu</span></span>
     </a>
-    {% if user %}
-    <div class="who">
-      <span class="officer"><strong>{{ user.designation }}</strong><span>{{ user.user_id }}</span></span>
-      <form method="post" action="/logout" class="inline"><button type="submit" class="on-band">Sign out</button></form>
-      <button type="button" id="theme" class="on-band icon" aria-label="Switch light or dark theme"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg></button>
-    </div>
-    {% endif %}
+    <button type="button" class="sb-close icon-btn" data-drawer-close aria-label="Close navigation">{{ icon('close') }}</button>
   </div>
+  <nav class="sb-nav">
+    <p class="sb-group">Overview</p>
+    <a href="/dashboard" data-label="Dashboard" {% if p == '/dashboard' %}aria-current="page"{% endif %}>{{ icon('dashboard') }}<span>Dashboard</span></a>
+    <p class="sb-group">Work</p>
+    {% if user.role == 'SECTION_ASO' %}<a href="/aso" data-label="My cases" {% if p == '/aso' %}aria-current="page"{% endif %}>{{ icon('cases') }}<span>My cases</span></a>{% endif %}
+    {% if user.role in ('DEPT_ADMIN', 'CCMS_CELL', 'DEPUTY_SECRETARY') %}<a href="/nodal" data-label="{{ 'My department' if user.role == 'DEPT_ADMIN' else 'Departments' }}" {% if p == '/nodal' %}aria-current="page"{% endif %}>{{ icon('department') }}<span>{{ 'My department' if user.role == 'DEPT_ADMIN' else 'Departments' }}</span></a>{% endif %}
+    {% if user.role in ('CCMS_CELL', 'DEPUTY_SECRETARY') %}<a href="/cell" data-label="CCMS cell" {% if p == '/cell' %}aria-current="page"{% endif %}>{{ icon('cell') }}<span>CCMS cell</span></a>{% endif %}
+    <a href="/cases" data-label="Find a case" {% if p == '/cases' %}aria-current="page"{% endif %}>{{ icon('search') }}<span>Find a case</span></a>
+    <p class="sb-group">Intake</p>
+    <a href="/efilings" data-label="E-filings" {% if p == '/efilings' %}aria-current="page"{% endif %}>{{ icon('efilings') }}<span>E-filings</span></a>
+  </nav>
+  <div class="sb-foot">
+    <div class="sb-user">
+      <span class="avatar" aria-hidden="true">{{ initials[:2] }}</span>
+      <span class="sb-user-text"><strong>{{ user.designation }}</strong><span>{{ user.user_id }}</span></span>
+    </div>
+    <form method="post" action="/logout"><button type="submit" class="sb-link" data-label="Sign out">{{ icon('logout') }}<span>Sign out</span></button></form>
+    <button type="button" class="sb-link sb-collapse" id="sb-collapse" data-label="Expand navigation" aria-label="Collapse navigation" aria-expanded="true">{{ icon('collapse', 'when-open') }}{{ icon('expand', 'when-closed') }}<span>Collapse</span></button>
+  </div>
+</aside>
+<div class="scrim" data-drawer-close hidden></div>
+{% endif %}
+
+<div class="shell">
   {% if user %}
-  <div class="bar">
-    <nav class="main" aria-label="Main">
-      {% set p = request.url.path %}
-      <a href="/dashboard" {% if p == '/dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-      {% if user.role in ('CCMS_CELL', 'DEPUTY_SECRETARY') %}<a href="/cell" {% if p == '/cell' %}aria-current="page"{% endif %}>CCMS cell</a>{% endif %}
-      {% if user.role in ('DEPT_ADMIN', 'CCMS_CELL', 'DEPUTY_SECRETARY') %}<a href="/nodal" {% if p == '/nodal' %}aria-current="page"{% endif %}>{% if user.role == 'DEPT_ADMIN' %}My department{% else %}Departments{% endif %}</a>{% endif %}
-      {% if user.role == 'SECTION_ASO' %}<a href="/aso" {% if p == '/aso' %}aria-current="page"{% endif %}>My cases</a>{% endif %}
-      <a href="/efilings" {% if p == '/efilings' %}aria-current="page"{% endif %}>E-filings</a>
+  <header class="topbar">
+    <button type="button" class="icon-btn menu-btn" id="menu-btn" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">{{ icon('menu') }}</button>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="/">CCMS</a></li>
+        {% block crumbs %}<li aria-current="page">{{ self.title() }}</li>{% endblock %}
+      </ol>
     </nav>
     <form class="search" action="/cases" method="get" role="search">
       <label class="sr-only" for="q">Find a case</label>
-      <input id="q" name="q" type="search" placeholder="Case number or petitioner" value="{{ q or '' }}">
-      <button type="submit">Find</button>
+      {{ icon('search', 'search-icon') }}
+      <input id="q" name="q" type="search" placeholder="Search case number or petitioner" value="{{ q or '' }}" autocomplete="off">
+      <kbd class="kbd" title="Press / to search, Ctrl+K for the command menu">/</kbd>
     </form>
-  </div>
+    {% if demo_clock %}<span class="asof" title="CCMS runs from the data snapshot of {{ demo_start }} IST">{{ icon('clock') }}<span>{{ now|d }}</span></span>{% endif %}
+    <div class="notif">
+      <button type="button" class="icon-btn" id="notif-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications" title="Notifications">{{ icon('bell') }}<span class="count" id="notif-count" hidden></span></button>
+      <section class="popover notif-panel" id="notif-panel" role="dialog" aria-label="Notifications" hidden>
+        <header><h2>Notifications</h2><button type="button" class="link-btn" id="notif-all">Mark all as read</button></header>
+        <p class="notif-hint">WhatsApp messages CCMS sent you, newest first.</p>
+        <ul id="notif-list" aria-live="polite"><li class="skeleton-row"></li><li class="skeleton-row"></li><li class="skeleton-row"></li></ul>
+      </section>
+    </div>
+    <div class="profile">
+      <button type="button" class="avatar-btn" id="profile-btn" aria-haspopup="true" aria-expanded="false" aria-controls="profile-menu" aria-label="Your profile"><span class="avatar">{{ initials[:2] }}</span></button>
+      <div class="popover profile-menu" id="profile-menu" hidden>
+        <p class="pm-name">{{ user.designation }}</p>
+        <p class="pm-id">{{ user.user_id }}{% if user.department %} · {{ user.department }}{% endif %}</p>
+        <form method="post" action="/logout"><button type="submit" class="menu-item">{{ icon('logout') }} Sign out</button></form>
+      </div>
+    </div>
+  </header>
   {% endif %}
-</header>
-<main id="main" tabindex="-1">
-  {% if demo_clock %}<p class="clock"><span class="clock-dot" aria-hidden="true"></span>Demo clock <strong>{{ now|d }}</strong> IST, running on from the data snapshot of {{ demo_start }}.</p>{% endif %}
-  {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.msg }}</div>{% endif %}
-  {% block content %}{% endblock %}
-</main>
-<footer>All names, cases and people are fictional (case-study data). WhatsApp messages are simulated and logged; no real number is contacted.</footer>
+
+  <main id="main" tabindex="-1">
+    {% if not user and demo_clock %}<p class="clock">{{ icon('clock') }} Data as of <strong>{{ now|d }}</strong> IST, running on from the snapshot of {{ demo_start }}.</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>All names, cases and people are fictional (case-study data). WhatsApp messages are simulated and logged; no real number is contacted.</footer>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite">
+  {% if flash %}<div class="toast {{ 'error' if flash.kind == 'error' else 'ok' }}" role="{{ 'alert' if flash.kind == 'error' else 'status' }}">{{ icon('circle-x' if flash.kind == 'error' else 'check') }}<span>{{ flash.msg }}</span><button type="button" class="icon-btn toast-x" aria-label="Dismiss">{{ icon('close') }}</button></div>{% endif %}
+</div>
+
+<dialog class="confirm" id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title">Are you sure?</h2>
+    <p id="confirm-text"></p>
+    <div class="confirm-actions"><button value="cancel" class="secondary">Cancel</button><button value="ok" class="danger-solid" id="confirm-ok">Confirm</button></div>
+  </form>
+</dialog>
+
+{% if user %}
+<dialog class="palette" id="palette" aria-label="Command menu">
+  <div class="palette-box">
+    <div class="palette-input">{{ icon('search') }}<input id="palette-q" type="text" placeholder="Go to a page or search cases…" autocomplete="off" aria-label="Command"><kbd class="kbd">Esc</kbd></div>
+    <ul id="palette-list" role="listbox" aria-label="Results"></ul>
+    <p class="palette-foot">{{ icon('corner') }} to open · ↑ ↓ to move · Ctrl+K to open this menu</p>
+  </div>
+</dialog>
+{% endif %}
+
 <div class="tip" id="tip" role="tooltip"></div>
-<script>
-(function(){
-  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Theme: the indigo theme (design.md) is the default; the toggle switches to light and remembers it.
-  var b=document.getElementById("theme");
-  if(b)b.addEventListener("click",function(){
-    var next=(document.documentElement.dataset.theme==="light")?"dark":"light";
-    document.documentElement.dataset.theme=next;
-    try{localStorage.setItem("ccms-theme",next);}catch(e){}
-  });
-  // Tooltips for chart rows/segments: hover or keyboard focus shows data-tip.
-  var tip=document.getElementById("tip");
-  function show(el,x,y){tip.textContent=el.getAttribute("data-tip");tip.style.display="block";
-    var r=tip.getBoundingClientRect();tip.style.left=Math.min(x+12,innerWidth-r.width-8)+"px";tip.style.top=Math.max(8,y-r.height-10)+"px";}
-  function hide(){tip.style.display="none";}
-  document.querySelectorAll("[data-tip]").forEach(function(el){
-    el.addEventListener("mousemove",function(e){show(el,e.clientX,e.clientY);});
-    el.addEventListener("mouseleave",hide);
-    el.addEventListener("focus",function(){var r=el.getBoundingClientRect();show(el,r.left+20,r.top);});
-    el.addEventListener("blur",hide);
-  });
-  document.addEventListener("keydown",function(e){if(e.key==="Escape")hide();});
-
-  // Show more / Show less: any long table or list shows its first rows, then reveals more in place.
-  // A list marked data-collapse="end" (the case history) keeps its latest items and reveals earlier ones.
-  function collapsible(items, anchor, opts){
-    var total=items.length, first=opts.first, step=opts.step, fromEnd=opts.fromEnd, noun=opts.noun;
-    if(total<=first+2) return;
-    var shown=first;
-    var bar=document.createElement("div"); bar.className="more-bar";
-    var count=document.createElement("span"); count.className="more-count"; count.setAttribute("aria-live","polite");
-    var more=document.createElement("button"); more.type="button"; more.className="more-btn";
-    var less=document.createElement("button"); less.type="button"; less.className="more-btn ghost"; less.textContent="Show less";
-    bar.appendChild(count); bar.appendChild(more); bar.appendChild(less);
-    if(fromEnd) anchor.parentNode.insertBefore(bar, anchor); else anchor.parentNode.insertBefore(bar, anchor.nextSibling);
-    function render(revealFrom){
-      items.forEach(function(it,i){
-        var visible = fromEnd ? i >= total-shown : i < shown;
-        it.hidden=!visible;
-        if(visible && revealFrom!==undefined && (fromEnd ? i < total-revealFrom : i >= revealFrom) && !reduce){ it.classList.remove("reveal"); void it.offsetWidth; it.classList.add("reveal"); }
-      });
-      var left=total-shown, n=Math.min(step,left);
-      count.textContent="Showing "+shown+" of "+total+" "+noun;
-      more.hidden=left<=0; more.textContent=(fromEnd?"Show "+n+" earlier":"Show "+n+" more");
-      less.hidden=shown<=first;
-    }
-    more.addEventListener("click",function(){var before=shown; shown=Math.min(total,shown+step); render(before);});
-    less.addEventListener("click",function(){shown=first; render();
-      var top=anchor.getBoundingClientRect().top; if(top<0) anchor.scrollIntoView({behavior: reduce?"auto":"smooth", block:"start"});});
-    render();
-  }
-  document.querySelectorAll("table").forEach(function(t){
-    if(t.dataset.collapse==="off"||!t.tBodies.length) return;
-    var rows=[].slice.call(t.tBodies[0].rows); var first=+(t.dataset.first||10);
-    collapsible(rows, t.closest(".table-wrap")||t, {first:first, step: rows.length>100?25:10, fromEnd:false, noun: t.dataset.noun||"rows"});
-  });
-  document.querySelectorAll("ol[data-collapse]").forEach(function(ol){
-    var items=[].slice.call(ol.children);
-    collapsible(items, ol, {first:+(ol.dataset.first||8), step:10, fromEnd: ol.dataset.collapse==="end", noun: ol.dataset.noun||"items"});
-  });
-
-  // Loading states: the button that sent a form says what is happening and can't be pressed twice.
-  document.querySelectorAll("form").forEach(function(f){
-    f.addEventListener("submit",function(e){
-      var btn=e.submitter||f.querySelector("button[type=submit]");
-      if(!btn||f.dataset.busy) { if(f.dataset.busy) e.preventDefault(); return; }
-      f.dataset.busy="1";
-      var label=btn.dataset.busy || (f.action.indexOf("/ask")>-1 ? "Asking the assistant" : f.method==="get" ? "Loading" : "Saving");
-      setTimeout(function(){ btn.disabled=true; btn.classList.add("is-busy"); btn.setAttribute("aria-busy","true");
-        if(!btn.classList.contains("pick")) btn.textContent=label+"…"; },0);
-      if(f.action.indexOf("/ask")>-1){
-        var note=document.createElement("p"); note.className="busy-note"; note.setAttribute("role","status");
-        note.textContent="Reading this case's history and asking the AI service. This usually takes about 10 seconds.";
-        f.parentNode.insertBefore(note, f.nextSibling);
-      }
-    });
-  });
-  // Coming back with the browser's Back button must not leave buttons stuck in the busy state.
-  addEventListener("pageshow",function(e){ if(e.persisted) location.reload(); });
-})();
-</script>
+<script src="/static/app.js?v=4" defer></script>
 </body>
 </html>
