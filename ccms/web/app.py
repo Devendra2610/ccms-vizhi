@@ -70,7 +70,8 @@ templates.env.globals.update(STATUS_LABEL=wf.STATUS_LABEL, STAGE=wf.STAGE, DEPAR
 
 
 def render(request: Request, name: str, **ctx):
-    user = current_user(request)
+    # The sign-in page is also where an officer switches accounts, so it never shows the app shell.
+    user = None if name == "login.html" else current_user(request)
     flash = request.session.pop("flash", None)
     ctx.update(request=request, user=user, flash=flash, now=config.ist_now(), demo_clock=bool(config.CCMS_NOW),
                demo_start=fmt_date(datetime.strptime(config.CCMS_NOW, "%Y-%m-%d %H:%M")) if config.CCMS_NOW else "")
