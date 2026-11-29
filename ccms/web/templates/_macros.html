@@ -19,7 +19,8 @@
 {% macro status(c) -%}
   {%- set tone = {'NOT_DECIDED':'warning','WITH_DEPARTMENT':'warning','RETURNED_BY_SECTION':'critical','WITH_ASO':'info','IN_VETTING':'info','VETTED':'info','SECRETARY_APPROVED':'good','CA_FILED':'good'}[c.status] -%}
   {%- set ic = {'warning':'clock','critical':'undo','info':'pen','good':'check'}[tone] -%}
-  <span class="badge {{ tone }}">{{ icon(ic) }}{{ STATUS_LABEL[c.status] }}</span>
+  {%- set short = {'NOT_DECIDED':'Not decided','WITH_DEPARTMENT':'Awaiting ASO','RETURNED_BY_SECTION':'Returned','WITH_ASO':'Drafting','IN_VETTING':'With law officer','VETTED':'With Secretary','SECRETARY_APPROVED':'Approved','CA_FILED':'Counter filed'}[c.status] -%}
+  <span class="badge {{ tone }}" title="{{ STATUS_LABEL[c.status] }}">{{ icon(ic) }}{{ short }}<span class="sr-only"> ({{ STATUS_LABEL[c.status] }})</span></span>
 {%- endmacro %}
 
 {% macro case_table(rows, caption, cols=('dept','aso','status'), empty='Nothing here.', mode='') -%}
@@ -39,9 +40,9 @@
       <tr>
         <td class="due">{{ urgency(c) }}</td>
         <td class="nowrap"><a href="/cases/{{ c.id }}">{{ c.case_no }}</a>{% if c.status == 'WITH_ASO' and not c.aso_first_viewed_at %} <span class="new-tag">New</span>{% endif %}</td>
-        <td>{{ c.petitioner_name }}</td>
-        {% if 'dept' in cols %}<td>{{ c.department or '—' }}</td>{% endif %}
-        {% if 'aso' in cols %}<td>{{ c.aso_user_id or '—' }}</td>{% endif %}
+        <td class="col-name">{{ c.petitioner_name }}</td>
+        {% if 'dept' in cols %}<td class="col-dept">{{ c.department or '—' }}</td>{% endif %}
+        {% if 'aso' in cols %}<td class="nowrap">{{ c.aso_user_id or '—' }}</td>{% endif %}
         <td class="nowrap">{{ c.first_hearing_date|d }}</td>
         <td class="nowrap">{{ c.ca_due_date|d }}</td>
         {% if 'status' in cols %}<td>{{ status(c) }}</td>{% endif %}

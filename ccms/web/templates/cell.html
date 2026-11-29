@@ -53,26 +53,61 @@
   {% else %}<p class="empty">Every case has a department. New cases the router can't place appear here, and you get a WhatsApp for each.</p>{% endif %}
 </section>
 
-<div class="grid grid-2">
 <section class="card" aria-labelledby="runs">
-  <h2 id="runs">Fetch runs</h2>
+  <div class="card-head"><h2 id="runs">Fetch runs</h2><span class="muted small">Latest 15 runs, newest first</span></div>
   {% if runs %}
-  <div class="table-wrap"><table data-noun="runs">
-    <caption>Every run is recorded; failures alert the cell and are re-covered by the next run.</caption>
-    <thead><tr><th>#</th><th>As of</th><th>Mode</th><th>Status</th><th class="num">Recv</th><th class="num">New</th><th class="num">Upd</th><th class="num">Tries</th></tr></thead>
-    <tbody>{% for r in runs %}<tr title="{{ r.error or '' }}"><td>{{ r.id }}</td><td class="nowrap small">{{ r.run_at|d }}</td><td class="small">{{ r.mode }}</td>
-      <td><span class="pill {{ 'good' if r.status == 'OK' else 'critical' }}">{{ r.status }}</span>{% if r.error %}<div class="small muted">{{ r.error }}</div>{% endif %}</td>
-      <td class="num">{{ r.received }}</td><td class="num">{{ r.inserted }}</td><td class="num">{{ r.updated }}</td><td class="num">{{ r.attempts }}</td></tr>{% endfor %}</tbody>
+  <div class="table-wrap"><table data-noun="runs" data-mode="full">
+    <caption>Every run is recorded; a failed run alerts the cell, and the next run re-reads its window.</caption>
+    <thead><tr><th>Run</th><th>As of</th><th>Mode</th><th>Status</th><th class="num">Received</th><th class="num">New</th><th class="num">Updated</th><th class="num">Tries</th><th>Error</th></tr></thead>
+    <tbody>{% for r in runs %}<tr><td class="nowrap">#{{ r.id }}</td><td class="nowrap">{{ r.run_at|d }}</td><td class="nowrap">{{ r.mode|capitalize }}</td>
+      <td>{% if r.status == 'OK' %}<span class="badge good">{{ icon('check') }}OK</span>{% else %}<span class="badge critical">{{ icon('circle-x') }}{{ r.status|capitalize }}</span>{% endif %}</td>
+      <td class="num">{{ '{:,}'.format(r.received or 0) }}</td><td class="num">{{ r.inserted }}</td><td class="num">{{ r.updated }}</td><td class="num">{{ r.attempts }}</td>
+      <td class="col-err">{% if r.error %}<span class="small">{{ r.error }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="empty">No runs yet.</p>{% endif %}
+  {% else %}<p class="empty">No fetch runs yet. The first scheduled run starts a few seconds after the app starts.</p>{% endif %}
 </section>
+
+{% set kinds = {
+  'CCMS_HEARING_ALERT': ('Hearing alert', 'gavel', 'critical'),
+  'CCMS_ASSIGNED': ('Assigned', 'users', 'info'),
+  'CCMS_NEW_CASE': ('New case', 'inbox', 'info'),
+  'CCMS_RETURNED': ('Returned by section', 'undo', 'warning'),
+  'CCMS_UNROUTED': ('Needs routing', 'alert', 'warning'),
+  'CCMS_FETCH_FAILED': ('Fetch failed', 'circle-x', 'critical')
+} %}
 <section class="card" aria-labelledby="out">
-  <h2 id="out">WhatsApp outbox</h2>
-  <p class="muted small">Simulated gateway: stored and logged, never sent to a real number.</p>
+  <div class="card-head"><h2 id="out">WhatsApp outbox</h2><span class="muted small">Latest {{ notes|length }} messages</span></div>
+  <div class="auth-notice" role="note">{{ icon('info') }}<p><strong>Simulated gateway.</strong> Messages are stored and logged here, never sent to a real number. The status shown is the one the simulated gateway recorded.</p></div>
   {% if notes %}
-  <ul style="padding-left:18px">{% for n in notes %}<li class="small"><span class="muted">{{ n.created_at|d }} · {{ n.template }} → {{ n.user_id }}</span><br>{{ n.body }}</li>{% endfor %}</ul>
-  {% else %}<p class="empty">Nothing sent yet.</p>{% endif %}
-  <p class="small muted">{{ merged }} cases carry a "duplicate merged" note from the migration.</p>
+  <div class="msglog" data-log data-noun="messages">
+    <div class="table-tools">
+      <label class="tt-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span class="sr-only">Search messages</span><input type="search" data-log-q placeholder="Search case, officer or text"></label>
+      <label class="log-filter"><span class="sr-only">Message type</span><select data-log-type>
+        <option value="">All types</option>
+        {% for t in notes|map(attribute='template')|unique|sort %}<option value="{{ t }}">{{ kinds.get(t, (t.replace('CCMS_','').replace('_',' ')|capitalize,))[0] }} ({{ notes|selectattr('template','equalto',t)|list|length }})</option>{% endfor %}
+      </select></label>
+      <span class="tt-count" data-log-count aria-live="polite"></span>
+    </div>
+    <ol class="msg-list">
+    {% for n in notes %}{% set k = kinds.get(n.template, (n.template.replace('CCMS_','').replace('_',' ')|capitalize, 'send', 'neutral')) %}
+      <li class="msg" data-type="{{ n.template }}" data-search="{{ (n.body ~ ' ' ~ (n.user_id or '') ~ ' ' ~ (n.case_no or '') ~ ' ' ~ k[0])|lower }}">
+        <span class="msg-ic {{ k[2] }}">{{ icon(k[1]) }}</span>
+        <div class="msg-main">
+          <div class="msg-meta">
+            <span class="badge {{ k[2] }}">{{ k[0] }}</span>
+            <span class="msg-to">To <strong>{{ n.user_id or '—' }}</strong></span>
+            {% if n.case_no %}<a class="msg-case" href="/cases/{{ n.case_id }}">{{ n.case_no }}</a>{% endif %}
+            <time class="msg-time">{{ n.created_at|d }}</time>
+          </div>
+          <p class="msg-body">{{ n.body }}</p>
+          <div class="msg-foot"><span class="muted small">Gateway status: {{ n.status|capitalize }} (simulated)</span><button type="button" class="link-btn msg-more" hidden>Show full message</button></div>
+        </div>
+      </li>
+    {% endfor %}
+    </ol>
+    <p class="empty" data-log-empty hidden>No message matches. Clear the search or choose "All types".</p>
+  </div>
+  {% else %}<p class="empty">No messages yet. CCMS logs a message here whenever it alerts an officer.</p>{% endif %}
+  <p class="small muted" style="margin:var(--s4) 0 0">{{ merged }} cases carry a "duplicate merged" note from the migration.</p>
 </section>
-</div>
 {% endblock %}

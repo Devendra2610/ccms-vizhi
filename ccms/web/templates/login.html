@@ -1,44 +1,92 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Sign in{% endblock %}
+{% block bodyclass %}auth-page{% endblock %}
+{% block footer %}{% endblock %}
 {% block content %}
-<div class="page-head"><div>
-  <h1>Sign in</h1>
-  <p class="muted">Demo sign-in: pick any officer. The live CCMS signs in with a WhatsApp OTP; that flow is unchanged and not rebuilt here.</p>
-</div></div>
-
-<section class="card" aria-labelledby="start">
-  <h2 id="start">Start here</h2>
-  <div class="login-grid">
-    {% for u in special %}
-    <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="pick"><span><strong>{{ u.designation }}</strong><span class="small">{{ u.user_id }} · {% if u.role == 'DEPUTY_SECRETARY' %}dashboard{% else %}routing, fetch health{% endif %}</span></span></button>
-    </form>
-    {% endfor %}
-    {% for u in by_dept.get('Public', []) %}{% if loop.index <= 2 %}
-    <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="pick"><span><strong>{{ u.designation }}</strong><span class="small">{{ u.user_id }} · Mr. Senthil's department</span></span></button>
-    </form>
-    {% endif %}{% endfor %}
-  </div>
-</section>
-
-<section class="card" aria-labelledby="all">
-  <h2 id="all">All officers by department</h2>
-  <form method="post" action="/login" class="form-row">
-    <input type="hidden" name="next" value="{{ next }}">
-    <div><label for="uid">User ID</label><input id="uid" name="user_id" placeholder="e.g. U1152" required></div>
-    <button type="submit">Sign in</button>
-  </form>
-  {% for dept, users in by_dept.items() %}
-  <details>
-    <summary>{{ dept }} <span class="muted small">({{ users|length }})</span></summary>
-    <div class="login-grid" style="margin:8px 0 14px">
-    {% for u in users %}
-      <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
-        <button type="submit" class="pick"><strong>{{ u.user_id }}</strong>{{ 'Nodal officer' if u.role == 'DEPT_ADMIN' else 'ASO' }}</button></form>
-    {% endfor %}
+{% set roles = {
+  'CCMS_CELL': ('cell', 'Routing queue, fetch health and the WhatsApp outbox.'),
+  'DEPUTY_SECRETARY': ('dashboard', 'Oversight: where cases are and where days are lost.'),
+  'DEPT_ADMIN': ('department', 'Assign new cases to ASOs in Mr. Senthil’s department.'),
+  'SECTION_ASO': ('cases', 'Draft counters and record each step as the file moves.')
+} %}
+{% set quick = special + (by_dept.get('Public', [])[:2]) %}
+<div class="auth">
+  <section class="auth-brand" aria-labelledby="portal">
+    <div class="auth-brand-inner">
+      <div class="auth-mark">{{ icon('scale') }}</div>
+      <p class="auth-gov">Government of Tamil Nadu</p>
+      <h1 id="portal">Court Case Monitoring System</h1>
+      <p class="auth-lead">CCMS makes sure every High Court case filed against the State reaches the right department and officer in time to file a counter affidavit.</p>
+      <ul class="auth-points">
+        <li>{{ icon('activity') }}<span>Cases are fetched from the High Court feed every two hours and routed to a department automatically.</span></li>
+        <li>{{ icon('bell') }}<span>Officers are told on WhatsApp when a case is assigned to them or a hearing is close.</span></li>
+        <li>{{ icon('gavel') }}<span>The Deputy Secretary sees every at-risk hearing and counter deadline in one place.</span></li>
+      </ul>
+      {% if demo_clock %}<p class="auth-asof">{{ icon('clock') }} Demo data snapshot: {{ demo_start }} IST</p>{% endif %}
     </div>
-  </details>
-  {% endfor %}
-</section>
+  </section>
+
+  <section class="auth-main" aria-labelledby="signin">
+    <div class="auth-main-inner">
+      <h2 id="signin" class="auth-title">Sign in</h2>
+      <div class="auth-notice" role="note">{{ icon('info') }}
+        <p><strong>Demo sign-in.</strong> Choose an officer to explore CCMS. In production, officers sign in with a one-time code sent on WhatsApp; that flow is unchanged and is not part of this demo.</p>
+      </div>
+
+      <h3 class="auth-sub">Start with a key role</h3>
+      <div class="role-grid">
+        {% for u in quick %}{% set r = roles.get(u.role, ('users', '')) %}
+        <form method="post" action="/login" class="role-form">
+          <input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
+          <button type="submit" class="pick role-card" aria-label="Sign in as {{ u.designation }}, {{ u.user_id }}">
+            <span class="role-ic">{{ icon(r[0]) }}</span>
+            <span class="role-title" title="{{ u.designation }}">{{ u.designation }}</span>
+            <span class="role-id">{{ u.user_id }}</span>
+            <span class="role-desc">{{ r[1] }}</span>
+            <span class="pick-state"><span class="ps-idle">Sign in {{ icon('chev-right') }}</span><span class="ps-busy"><span class="spinner" aria-hidden="true"></span>Signing in…</span></span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+
+      <h3 class="auth-sub">Sign in with a user ID</h3>
+      <form method="post" action="/login" class="uid-form">
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="uid-field"><label for="uid">User ID</label><input id="uid" name="user_id" placeholder="For example U1152" required autocomplete="off" pattern="[Uu][0-9]{4}" title="A user ID is U followed by four digits, for example U1152"></div>
+        <button type="submit" data-busy="Signing in">Sign in</button>
+      </form>
+
+      <h3 class="auth-sub" id="dir-h">Officer directory</h3>
+      <div class="dir" aria-labelledby="dir-h">
+        <div class="dir-tools">
+          <label class="tt-search dir-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><span class="sr-only">Search officers</span><input type="search" id="dir-q" placeholder="Search by user ID, role or department" autocomplete="off"></label>
+          <label class="dir-dept"><span class="sr-only">Department</span>
+            <select id="dir-dept"><option value="">All departments ({{ by_dept|length }})</option>{% for dept in by_dept %}<option value="{{ dept }}">{{ dept }}</option>{% endfor %}</select>
+          </label>
+        </div>
+        <p class="dir-count muted small" id="dir-count" aria-live="polite">{{ by_dept.values()|map('length')|sum }} officers in {{ by_dept|length }} departments</p>
+        <div class="dir-list" id="dir-list">
+        {% for dept, users in by_dept.items() %}
+          <details class="acc" data-dept="{{ dept }}">
+            <summary><span class="acc-name">{{ dept }}</span><span class="acc-count">{{ users|length }} officers</span>{{ icon('chev-right', 'acc-chev') }}</summary>
+            <ul class="officers">
+            {% for u in users %}
+              <li data-search="{{ (u.user_id ~ ' ' ~ u.designation ~ ' ' ~ dept ~ ' ' ~ ('nodal officer' if u.role == 'DEPT_ADMIN' else 'aso section'))|lower }}">
+                <span class="avatar">{{ 'NO' if u.role == 'DEPT_ADMIN' else 'AS' }}</span>
+                <span class="off-text"><strong>{{ u.user_id }}</strong><span>{{ 'Nodal officer' if u.role == 'DEPT_ADMIN' else 'ASO' }}</span></span>
+                <form method="post" action="/login"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="next" value="{{ next }}">
+                  <button type="submit" class="secondary off-btn" data-busy="Signing in" aria-label="Sign in as {{ u.user_id }}, {{ 'nodal officer' if u.role == 'DEPT_ADMIN' else 'ASO' }}, {{ dept }}">Sign in</button></form>
+              </li>
+            {% endfor %}
+            </ul>
+          </details>
+        {% endfor %}
+        </div>
+        <p class="empty" id="dir-empty" hidden>No officer matches your search. Try a user ID such as U1152, or clear the filters.</p>
+      </div>
+      <p class="auth-foot">All names, cases and people are fictional (case-study data). WhatsApp messages are simulated and logged; no real number is contacted.</p>
+    </div>
+  </section>
+</div>
 {% endblock %}

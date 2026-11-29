@@ -134,7 +134,7 @@ def login(request: Request, user_id: str = Form(...), next: str = Form("")):
     with get_db().tx() as c:
         u = c.one("SELECT * FROM users WHERE user_id = ?", (user_id.strip().upper(),))
     if not u:
-        flash(request, "No such user", "error")
+        flash(request, "No officer has the user ID “%s”. Check the ID and try again." % user_id.strip()[:20], "error")
         return RedirectResponse("/login", status_code=303)
     request.session["uid"] = u["user_id"]
     dest = next if next.startswith("/") and not next.startswith("//") else HOME_FOR.get(u["role"], "/dashboard")
@@ -223,7 +223,8 @@ def cell(request: Request):
         undecided = _sort_urgent(c.all("SELECT * FROM cases WHERE status = ?", (wf.NOT_DECIDED,)))
         runs = c.all("SELECT * FROM fetch_runs ORDER BY id DESC LIMIT 15")
         cursors = c.all("SELECT * FROM fetch_state WHERE k IN (?, ?)", ("cursor:marked", "cursor:updated"))
-        notes = c.all("SELECT * FROM notifications ORDER BY id DESC LIMIT 12")
+        notes = c.all("SELECT n.*, c2.case_no FROM notifications n LEFT JOIN cases c2 ON c2.id = n.case_id "
+                      "ORDER BY n.id DESC LIMIT 200")
         merged = c.scalar("SELECT COUNT(*) FROM case_events WHERE kind = 'DUPLICATE_MERGED'")
     suggestions = {r["id"]: ai_client.suggest(r["respondents"]) for r in undecided[:50]}
     return render(request, "cell.html", undecided=undecided, suggestions=suggestions, runs=runs, cursors=cursors,
@@ -473,8 +474,9 @@ def api_notifications(request: Request):
     """The signed-in officer's own WhatsApp notifications, newest first, for the header bell (read-only)."""
     user = require(request)
     with get_db().tx() as c:
-        rows = c.all("SELECT id, case_id, template, body, created_at FROM notifications WHERE user_id = ? "
-                     "ORDER BY created_at DESC, id DESC LIMIT 30", (user["user_id"],))
+        rows = c.all("SELECT n.id, n.case_id, n.template, n.body, n.created_at, r.read_at FROM notifications n "
+                     "LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ? "
+                     "WHERE n.user_id = ? ORDER BY n.created_at DESC, n.id DESC LIMIT 30", (user["user_id"], user["user_id"]))
     labels = {"CCMS_HEARING_ALERT": ("Hearing alert", "high"), "CCMS_FETCH_FAILED": ("Fetch failed", "high"),
               "CCMS_UNROUTED": ("Needs routing", "high"), "CCMS_ASSIGNED": ("Assigned to you", "normal"),
               "CCMS_NEW_CASE": ("New case", "normal"), "CCMS_RETURNED": ("Returned by section", "high")}
@@ -482,9 +484,28 @@ def api_notifications(request: Request):
     for r in rows:
         label, prio = labels.get(r["template"], (r["template"].replace("CCMS_", "").replace("_", " ").capitalize(), "normal"))
         at = r["created_at"]
-        out.append({"id": r["id"], "case_id": r["case_id"], "category": label, "priority": prio, "body": r["body"],
+        out.append({"id": r["id"], "case_id": r["case_id"], "category": label, "priority": prio, "body": r["body"], "read": r["read_at"] is not None,
                     "at": at.isoformat(sep=" ", timespec="minutes") if hasattr(at, "isoformat") else str(at)[:16]})
     return {"items": out}
+
+
+@app.post("/api/notifications/read")
+async def api_notifications_read(request: Request):
+    """Mark the signed-in officer's own notifications as read (only theirs: other officers' ids are ignored)."""
+    user = require(request)
+    data = await request.json()
+    with get_db().tx() as c:
+        if data.get("all"):
+            ids = [r["id"] for r in c.all("SELECT id FROM notifications WHERE user_id = ?", (user["user_id"],))]
+        else:
+            wanted = [int(i) for i in (data.get("ids") or [])][:200]
+            ids = [r["id"] for r in c.all("SELECT id FROM notifications WHERE user_id = ?", (user["user_id"],)) if r["id"] in set(wanted)]
+        done = {r["notification_id"] for r in c.all("SELECT notification_id FROM notification_reads WHERE user_id = ?", (user["user_id"],))}
+        now = config.ist_now()
+        for i in ids:
+            if i not in done:
+                c.execute("INSERT INTO notification_reads (user_id, notification_id, read_at) VALUES (?, ?, ?)", (user["user_id"], i, now))
+    return {"marked": len(ids)}
 
 
 @app.get("/api/health")

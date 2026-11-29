@@ -7,12 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=4">
+<link rel="stylesheet" href="/static/style.css?v=5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23172B4D%22/%3E%3C/svg%3E">
 <script>try{if(localStorage.getItem("ccms-sidebar")==="collapsed")document.documentElement.classList.add("sb-collapsed");}catch(e){}</script>
 </head>
 {% macro icon(name, cls='') %}<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>{% endmacro %}
-<body class="{{ 'has-shell' if user else 'no-shell' }}">
+<body class="{{ 'has-shell' if user else 'no-shell' }} {% block bodyclass %}{% endblock %}">
 {% include "_icons.html" %}
 <a class="skip" href="#main">Skip to content</a>
 
@@ -39,7 +39,7 @@
     <a href="/efilings" data-label="E-filings" {% if p == '/efilings' %}aria-current="page"{% endif %}>{{ icon('efilings') }}<span>E-filings</span></a>
   </nav>
   <div class="sb-foot">
-    <div class="sb-user">
+    <div class="sb-user" title="{{ user.designation }} ({{ user.user_id }})">
       <span class="avatar" aria-hidden="true">{{ initials[:2] }}</span>
       <span class="sb-user-text"><strong>{{ user.designation }}</strong><span>{{ user.user_id }}</span></span>
     </div>
@@ -66,7 +66,6 @@
       <input id="q" name="q" type="search" placeholder="Search case number or petitioner" value="{{ q or '' }}" autocomplete="off">
       <kbd class="kbd" title="Press / to search, Ctrl+K for the command menu">/</kbd>
     </form>
-    {% if demo_clock %}<span class="asof" title="CCMS runs from the data snapshot of {{ demo_start }} IST">{{ icon('clock') }}<span>{{ now|d }}</span></span>{% endif %}
     <div class="notif">
       <button type="button" class="icon-btn" id="notif-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications" title="Notifications">{{ icon('bell') }}<span class="count" id="notif-count" hidden></span></button>
       <section class="popover notif-panel" id="notif-panel" role="dialog" aria-label="Notifications" hidden>
@@ -87,10 +86,9 @@
   {% endif %}
 
   <main id="main" tabindex="-1">
-    {% if not user and demo_clock %}<p class="clock">{{ icon('clock') }} Data as of <strong>{{ now|d }}</strong> IST, running on from the snapshot of {{ demo_start }}.</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer>All names, cases and people are fictional (case-study data). WhatsApp messages are simulated and logged; no real number is contacted.</footer>
+  {% block footer %}<footer>All names, cases and people are fictional (case-study data). WhatsApp messages are simulated and logged; no real number is contacted.</footer>{% endblock %}
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite">
@@ -116,6 +114,6 @@
 {% endif %}
 
 <div class="tip" id="tip" role="tooltip"></div>
-<script src="/static/app.js?v=4" defer></script>
+<script src="/static/app.js?v=5" defer></script>
 </body>
 </html>

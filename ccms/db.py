@@ -138,6 +138,12 @@ CREATE TABLE IF NOT EXISTS notifications (
     dedupe_key TEXT UNIQUE
 );
 CREATE INDEX IF NOT EXISTS ix_notif_user ON notifications(user_id, created_at);
+CREATE TABLE IF NOT EXISTS notification_reads (
+    user_id         TEXT NOT NULL,
+    notification_id BIGINT NOT NULL,
+    read_at         TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, notification_id)
+);
 """
 
 

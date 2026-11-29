@@ -43,24 +43,27 @@
   document.addEventListener("click", closePopovers);
   popover($("#profile-btn"), $("#profile-menu"));
 
-  /* ---------- Notification centre: the officer's own WhatsApp alerts; read state kept in this browser ---------- */
+  /* ---------- Notification centre: the officer's own WhatsApp alerts; read state is saved on the server per officer ---------- */
   var nBtn = $("#notif-btn"), nList = $("#notif-list"), nCount = $("#notif-count"), items = [];
-  var who = ($(".sb-user-text span") || {}).textContent || "me", readKey = "ccms-read-" + who;
-  function readSet() { try { return JSON.parse(store(readKey) || "[]"); } catch (e) { return []; } }
   function renderNotifs() {
-    var read = readSet(), unread = items.filter(function (n) { return read.indexOf(n.id) < 0; }).length;
+    var unread = items.filter(function (n) { return !n.read; }).length;
     if (nCount) { nCount.hidden = !unread; nCount.textContent = unread > 9 ? "9+" : unread; }
     if (nBtn) nBtn.setAttribute("aria-label", "Notifications" + (unread ? ", " + unread + " unread" : ""));
+    var all = $("#notif-all"); if (all) all.hidden = !unread;
     if (!nList) return;
     if (!items.length) { nList.innerHTML = '<li class="notif-empty">' + svg("inbox") + "<span>No notifications yet. CCMS sends you a WhatsApp message when a case is assigned to you or a hearing is close; they appear here too.</span></li>"; return; }
     nList.innerHTML = items.map(function (n) {
-      var isRead = read.indexOf(n.id) > -1;
       var inner = '<span class="n-top"><span class="n-cat ' + n.priority + '">' + (n.priority === "high" ? svg("alert") : svg("info")) + esc(n.category) + '</span><time>' + esc(n.at) + "</time></span><span class=\"n-body\">" + esc(n.body) + "</span>";
-      return '<li class="' + (isRead ? "read" : "unread") + '" data-id="' + n.id + '">' + (n.case_id ? '<a href="/cases/' + n.case_id + '">' + inner + "</a>" : "<div>" + inner + "</div>") +
-        (isRead ? "" : '<button type="button" class="link-btn n-mark" data-id="' + n.id + '">Mark as read</button>') + "</li>";
+      return '<li class="' + (n.read ? "read" : "unread") + '" data-id="' + n.id + '">' + (n.case_id ? '<a href="/cases/' + n.case_id + '">' + inner + "</a>" : "<div>" + inner + "</div>") +
+        (n.read ? "" : '<button type="button" class="link-btn n-mark" data-id="' + n.id + '">Mark as read</button>') + "</li>";
     }).join("");
   }
-  function markRead(ids) { var r = readSet(); ids.forEach(function (i) { if (r.indexOf(i) < 0) r.push(i); }); store(readKey, JSON.stringify(r.slice(-500))); renderNotifs(); }
+  function markRead(body, ids) {
+    items.forEach(function (n) { if (body.all || ids.indexOf(n.id) > -1) n.read = true; }); renderNotifs();
+    return fetch("/api/notifications/read", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); })
+      .catch(function () { toast("Couldn't save the read state. Please try again.", "error"); loadNotifs(); });
+  }
   function loadNotifs() {
     if (!nBtn) return;
     fetch("/api/notifications", { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -70,10 +73,10 @@
   }
   popover(nBtn, $("#notif-panel"));
   if (nList) nList.addEventListener("click", function (e) {
-    var m = e.target.closest(".n-mark"); if (m) { markRead([+m.dataset.id]); return; }
-    var li = e.target.closest("li[data-id]"); if (li) markRead([+li.dataset.id]);
+    var m = e.target.closest(".n-mark"); if (m) { markRead({ ids: [+m.dataset.id] }, [+m.dataset.id]); return; }
+    var li = e.target.closest("li[data-id]"); if (li && e.target.closest("a")) { var id = +li.dataset.id, n = items.filter(function (x) { return x.id === id; })[0]; if (n && !n.read) markRead({ ids: [id] }, [id]); }
   });
-  var allBtn = $("#notif-all"); if (allBtn) allBtn.addEventListener("click", function () { markRead(items.map(function (n) { return n.id; })); });
+  var allBtn = $("#notif-all"); if (allBtn) allBtn.addEventListener("click", function () { markRead({ all: true }, []); });
   loadNotifs();
 
   /* ---------- Toasts ---------- */
@@ -288,7 +291,14 @@
       f.dataset.busy = "1";
       if (!btn) return;
       var label = btn.dataset.busy || (f.method === "get" ? "Loading" : "Saving");
-      setTimeout(function () { btn.disabled = true; btn.classList.add("is-busy"); btn.setAttribute("aria-busy", "true"); if (!btn.classList.contains("pick")) { var s = btn.querySelector("span"); if (s && btn.classList.contains("sb-link")) s.textContent = label + "…"; else btn.textContent = label + "…"; } }, 0);
+      setTimeout(function () {
+        btn.disabled = true; btn.classList.add("is-busy"); btn.setAttribute("aria-busy", "true");
+        if (btn.classList.contains("pick")) {
+          // Role cards keep their size: only the reserved status line changes, and every other sign-in button waits.
+          $$("button.pick, .off-btn, .uid-form button").forEach(function (o) { if (o !== btn) o.disabled = true; });
+        } else if (btn.classList.contains("sb-link")) { var s = btn.querySelector("span"); if (s) s.textContent = label + "…"; }
+        else { btn.dataset.label = btn.textContent; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>' + esc(label) + "…"; }
+      }, 0);
       if (f.action.indexOf("/ask") > -1) {
         var sk = document.createElement("div"); sk.className = "answer-skeleton"; sk.setAttribute("role", "status");
         sk.innerHTML = '<p class="sk-label">Reading this case\'s history and asking the AI service. This usually takes about 10 seconds.</p><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line short"></span>';
@@ -297,4 +307,54 @@
     });
   });
   addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
+
+  /* ---------- Message log (CCMS cell outbox): search, type filter, show more / less, expandable long messages ---------- */
+  $$("[data-log]").forEach(function (log) {
+    var items = $$(".msg", log), q = $("[data-log-q]", log), type = $("[data-log-type]", log), count = $("[data-log-count]", log), empty = $("[data-log-empty]", log);
+    var first = 10, shown = first, noun = log.dataset.noun || "items";
+    var bar = document.createElement("div"); bar.className = "more-bar";
+    bar.innerHTML = '<span class="more-count" aria-live="polite"></span><button type="button" class="btn-secondary more-btn"></button><button type="button" class="btn-ghost less-btn">Show less</button>';
+    $(".msg-list", log).after(bar);
+    function apply() {
+      var qq = q.value.trim().toLowerCase(), tt = type.value;
+      var hits = items.filter(function (li) { var ok = (!tt || li.dataset.type === tt) && (!qq || li.dataset.search.indexOf(qq) > -1); li.hidden = true; return ok; });
+      hits.slice(0, shown).forEach(function (li) { li.hidden = false; });
+      count.textContent = (qq || tt) ? hits.length + " of " + items.length + " " + noun + " match" : items.length + " " + noun;
+      empty.hidden = hits.length > 0;
+      var left = hits.length - Math.min(shown, hits.length);
+      $(".more-count", bar).textContent = hits.length ? "Showing " + Math.min(shown, hits.length) + " of " + hits.length : "";
+      $(".more-btn", bar).hidden = left <= 0; $(".more-btn", bar).textContent = "Show " + Math.min(10, left) + " more";
+      $(".less-btn", bar).hidden = shown <= first;
+      clampCheck();
+    }
+    function clampCheck() { items.forEach(function (li) { if (li.hidden) return; var b = $(".msg-body", li), m = $(".msg-more", li);
+      if (!li.classList.contains("open")) m.hidden = b.scrollHeight <= b.clientHeight + 1; }); }
+    log.addEventListener("click", function (e) { var m = e.target.closest(".msg-more"); if (!m) return; var li = m.closest(".msg");
+      li.classList.toggle("open"); m.textContent = li.classList.contains("open") ? "Show less" : "Show full message"; });
+    var t; q.addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { shown = first; apply(); }, 120); });
+    type.addEventListener("change", function () { shown = first; apply(); });
+    $(".more-btn", bar).addEventListener("click", function () { shown += 10; apply(); });
+    $(".less-btn", bar).addEventListener("click", function () { shown = first; apply(); if (log.getBoundingClientRect().top < 0) log.scrollIntoView({ block: "start" }); });
+    addEventListener("resize", clampCheck);
+    apply();
+  });
+
+  /* ---------- Officer directory on the sign-in page ---------- */
+  var dq = $("#dir-q"), dd = $("#dir-dept");
+  if (dq && dd) {
+    var groups = $$("#dir-list details.acc"), dcount = $("#dir-count"), dempty = $("#dir-empty"), total = $$("#dir-list li").length;
+    function filterDir() {
+      var q = dq.value.trim().toLowerCase(), dep = dd.value, shown = 0, depts = 0;
+      groups.forEach(function (g) {
+        var inDept = !dep || g.dataset.dept === dep, n = 0;
+        $$("li", g).forEach(function (li) { var ok = inDept && (!q || li.dataset.search.indexOf(q) > -1 || g.dataset.dept.toLowerCase().indexOf(q) > -1); li.hidden = !ok; if (ok) n++; });
+        g.hidden = !n; if (n) { shown += n; depts++; }
+        g.open = !!n && (!!q || !!dep);
+      });
+      dempty.hidden = shown > 0;
+      dcount.textContent = (q || dep) ? shown + " of " + total + " officers match, in " + depts + " department" + (depts === 1 ? "" : "s") : total + " officers in " + groups.length + " departments";
+    }
+    var dt; dq.addEventListener("input", function () { clearTimeout(dt); dt = setTimeout(filterDir, 100); });
+    dd.addEventListener("change", filterDir);
+  }
 })();
